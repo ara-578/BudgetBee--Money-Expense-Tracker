@@ -1,0 +1,60 @@
+
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} | BudgetBee{% endblock %}
+
+{% block content %}
+<section class="page-section budget-form-page">
+
+    <div class="page-heading">
+        <div>
+            <p class="eyebrow">MONEY MANAGEMENT</p>
+            <h1>{{ page_title }}</h1>
+            <p>Set a spending limit and manage your finances.</p>
+        </div>
+    </div>
+
+    <div class="budget-form-card">
+
+        <form method="post">
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="form-errors">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            {% for field in form %}
+                <div class="form-group">
+                    <label for="{{ field.id_for_label }}">
+                        {{ field.label }}
+                    </label>
+
+                    {{ field }}
+
+                    {% if field.help_text %}
+                        <small>{{ field.help_text }}</small>
+                    {% endif %}
+
+                    {% for error in field.errors %}
+                        <small class="field-error">{{ error }}</small>
+                    {% endfor %}
+                </div>
+            {% endfor %}
+
+            <div class="budget-form-actions">
+                <button type="submit" class="btn-primary">
+                    Save Budget
+                </button>
+
+                <a href="{% url 'tracker:budgets' %}" class="btn-secondary">
+                    Cancel
+                </a>
+            </div>
+
+        </form>
+    </div>
+
+</section>
+{% endblock %}

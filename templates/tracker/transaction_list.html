@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% block title %}Transactions | BudgetBee{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h1>Transactions</h1>
+        <p>Track and manage all your income and expenses.</p>
+    </div>
+
+    <div class="heading-actions">
+        <a href="{% url 'tracker:add_income' %}" class="btn btn-income">+ Income</a>
+        <a href="{% url 'tracker:add_expense' %}" class="btn btn-expense">+ Expense</a>
+    </div>
+</div>
+
+<div class="filter-card">
+
+    <form method="GET" class="filter-form">
+
+        <div class="form-group search-group">
+            <label>Search</label>
+            <input type="text"
+                   name="q"
+                   value="{{ search_query }}"
+                   placeholder="Search description, category, notes...">
+        </div>
+
+        <div class="form-group">
+            <label>Type</label>
+            <select name="type">
+                <option value="">All</option>
+                <option value="income" {% if selected_type == "income" %}selected{% endif %}>Income</option>
+                <option value="expense" {% if selected_type == "expense" %}selected{% endif %}>Expense</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Category</label>
+            <select name="category">
+                <option value="">All Categories</option>
+                {% for category in categories %}
+                    <option value="{{ category.id }}"
+                        {% if selected_category == category.id|stringformat:"s" %}selected{% endif %}>
+                        {{ category.name }} ({{ category.get_category_type_display }})
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Payment</label>
+            <select name="payment_method">
+                <option value="">All</option>
+                        <option value="cash" {% if selected_payment_method == "cash" %}selected{% endif %}>Cash</option>
+                        <option value="upi" {% if selected_payment_method == "upi" %}selected{% endif %}>UPI</option>
+                        <option value="card" {% if selected_payment_method == "card" %}selected{% endif %}>Card</option>
+                        <option value="bank" {% if selected_payment_method == "bank" %}selected{% endif %}>Bank</option>
+                        <option value="other" {% if selected_payment_method == "other" %}selected{% endif %}>Other</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>From</label>
+            <input type="date" name="start_date" value="{{ start_date }}">
+        </div>
+
+        <div class="form-group">
+            <label>To</label>
+            <input type="date" name="end_date" value="{{ end_date }}">
+        </div>
+
+        <div class="form-group">
+            <label>Month</label>
+            <select name="month">
+                <option value="">All months</option>
+                <option value="1" {% if selected_month == "1" %}selected{% endif %}>January</option>
+                <option value="2" {% if selected_month == "2" %}selected{% endif %}>February</option>
+                <option value="3" {% if selected_month == "3" %}selected{% endif %}>March</option>
+                <option value="4" {% if selected_month == "4" %}selected{% endif %}>April</option>
+                <option value="5" {% if selected_month == "5" %}selected{% endif %}>May</option>
+                <option value="6" {% if selected_month == "6" %}selected{% endif %}>June</option>
+                <option value="7" {% if selected_month == "7" %}selected{% endif %}>July</option>
+                <option value="8" {% if selected_month == "8" %}selected{% endif %}>August</option>
+                <option value="9" {% if selected_month == "9" %}selected{% endif %}>September</option>
+                <option value="10" {% if selected_month == "10" %}selected{% endif %}>October</option>
+                <option value="11" {% if selected_month == "11" %}selected{% endif %}>November</option>
+                <option value="12" {% if selected_month == "12" %}selected{% endif %}>December</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Year</label>
+            <input type="number" name="year" value="{{ selected_year }}" placeholder="YYYY">
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn btn-primary">Apply Filters</button>
+            <a href="{% url 'tracker:transactions' %}" class="btn btn-secondary">Clear</a>
+        </div>
+
+    </form>
+
+</div>
+
+<div class="table-card">
+
+    <div class="table-header">
+        <h3>Transaction History</h3>
+        <span>{{ page_obj.paginator.count }} records</span>
+    </div>
+
+    {% if page_obj.object_list %}
+
+    <div class="table-wrapper">
+        <table class="transaction-table">
+
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th>Payment</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Receipt</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for transaction in page_obj %}
+
+                <tr>
+                    <td>{{ transaction.date|date:"d M Y" }}</td>
+
+                    <td class="description-cell">
+                        <strong>{{ transaction.description|default:"Transaction" }}</strong>
+                        {% if transaction.notes %}
+                            <small>{{ transaction.notes|truncatechars:45 }}</small>
+                        {% endif %}
+                    </td>
+
+                    <td>{{ transaction.category.name }}</td>
+
+                    <td>{{ transaction.get_payment_method_display }}</td>
+
+                    <td>
+                        {% if transaction.transaction_type == "income" %}
+                            <span class="badge badge-income">Income</span>
+                        {% else %}
+                            <span class="badge badge-expense">Expense</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if transaction.transaction_type == "income" %}
+                            <span class="amount-income">+ ₹{{ transaction.amount|indian_format }}</span>
+                        {% else %}
+                            <span class="amount-expense">− ₹{{ transaction.amount|indian_format }}</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        {% if transaction.receipt %}
+                            <a href="{% url 'tracker:receipt_view' transaction.pk %}" target="_blank" rel="noopener noreferrer">View</a>
+                            <a href="{% url 'tracker:receipt_download' transaction.pk %}">Download</a>
+                            <form method="post" action="{% url 'tracker:receipt_delete' transaction.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="action-delete" onclick="return confirm('Remove the attached receipt?');">Remove</button>
+                            </form>
+                        {% else %}
+                            —
+                        {% endif %}
+                    </td>
+                    <td class="action-cell">
+                        <a href="{% url 'tracker:edit_transaction' transaction.pk %}" class="action-edit">Edit</a>
+                        <a href="{% url 'tracker:delete_transaction' transaction.pk %}" class="action-delete">Delete</a>
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+
+        <div class="empty-state">
+            <div class="empty-icon">↔</div>
+            <h3>No transactions found</h3>
+            <p>Add your first income or expense to get started.</p>
+            <a href="{% url 'tracker:add_income' %}" class="btn btn-primary">Add Transaction</a>
+        </div>
+
+    {% endif %}
+
+    {% if page_obj.has_other_pages %}
+        <div class="pagination">
+
+            {% if page_obj.has_previous %}
+                <a href="?page={{ page_obj.previous_page_number }}{% for key, value in query_params.items %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endfor %}">← Previous</a>
+            {% endif %}
+
+            <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+
+            {% if page_obj.has_next %}
+                <a href="?page={{ page_obj.next_page_number }}{% for key, value in query_params.items %}&amp;{{ key|urlencode }}={{ value|urlencode }}{% endfor %}">Next →</a>
+            {% endif %}
+
+        </div>
+    {% endif %}
+
+</div>
+
+{% endblock %}

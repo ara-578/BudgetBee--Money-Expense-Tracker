@@ -1,0 +1,42 @@
+
+{% extends "base.html" %}
+
+{% block title %}Delete Budget | BudgetBee{% endblock %}
+
+{% block content %}
+<section class="page-section">
+
+    <div class="budget-delete-card">
+        <h1>Delete Budget?</h1>
+
+        <p>
+            Are you sure you want to delete this budget?
+        </p>
+
+        <h3>
+            {% if budget.category %}
+                {{ budget.category.name }}
+            {% else %}
+                Overall Budget
+            {% endif %}
+        </h3>
+
+        <p>
+            ₹{{ budget.amount|floatformat:2 }}
+            — {{ budget.get_month_display }} {{ budget.year }}
+        </p>
+
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn-danger">
+                Yes, Delete Budget
+            </button>
+
+            <a href="{% url 'tracker:budgets' %}" class="btn-secondary">
+                Cancel
+            </a>
+        </form>
+    </div>
+
+</section>
+{% endblock %}

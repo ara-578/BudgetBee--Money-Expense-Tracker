@@ -1,0 +1,10 @@
+## Recurring Transactions and Financial Safety
+
+Recurring transactions are regular inflows or outflows such as salary, rent, internet bills, loan payments, or subscriptions. Reviewing recurring expenses every month helps identify unused subscriptions and keeps fixed commitments aligned with take-home income.
+
+Financial safety best practices:
+- Verify transaction amounts, dates, and categories before saving financial records.
+- Review unusually large or unexpected expenses promptly to distinguish legitimate one-time purchases from billing errors or duplicate charges.
+- Keep separate awareness between recorded net cash flow (income minus expenses) and actual bank or savings account balances.
+- Maintain an emergency buffer before committing surplus cash flow to non-essential spending or high-risk investments.
+- Protect account credentials and never share sensitive banking PINs, OTPs, or passwords in chat notes or descriptions.

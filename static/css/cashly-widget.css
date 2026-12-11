@@ -1,0 +1,537 @@
+.cashly-widget {
+    --widget-ink: #edf2eb;
+    --widget-muted: #a4b1a7;
+    --widget-panel: #111a16;
+    --widget-raised: #17231d;
+    --widget-line: rgba(209, 224, 211, 0.14);
+    --widget-green: #8bd1a4;
+    --widget-gold: #dfc27b;
+    position: fixed;
+    right: max(22px, env(safe-area-inset-right));
+    bottom: max(22px, env(safe-area-inset-bottom));
+    z-index: 1200;
+    color: var(--widget-ink);
+    font-family: "Poppins", sans-serif;
+}
+
+.cashly-widget-launcher {
+    align-items: center;
+    background: radial-gradient(circle at 50% 30%, #26372d, #111a16 72%);
+    border: 1px solid rgba(223, 194, 123, 0.62);
+    border-radius: 50%;
+    bottom: 0;
+    box-shadow: 0 0 0 5px rgba(223, 194, 123, 0.08),
+                0 8px 26px rgba(0, 0, 0, 0.46),
+                0 0 23px rgba(223, 194, 123, 0.22);
+    cursor: pointer;
+    display: flex;
+    height: 72px;
+    justify-content: center;
+    padding: 5px;
+    position: absolute;
+    right: 0;
+    transition: box-shadow 180ms ease, transform 180ms ease;
+    width: 72px;
+}
+
+.cashly-widget-launcher:hover,
+.cashly-widget-launcher:focus-visible {
+    box-shadow: 0 0 0 7px rgba(223, 194, 123, 0.11),
+                0 12px 30px rgba(0, 0, 0, 0.5),
+                0 0 30px rgba(223, 194, 123, 0.3);
+    outline: none;
+    transform: scale(1.07);
+}
+
+.cashly-widget-launcher img {
+    animation: cashly-widget-float 4s ease-in-out infinite;
+    display: block;
+    height: 100%;
+    object-fit: contain;
+    width: 100%;
+}
+
+.cashly-widget-launcher:hover img,
+.cashly-widget-launcher:focus-visible img {
+    animation-play-state: paused;
+}
+
+.cashly-widget-notification {
+    background: #d6ff3f;
+    border: 2px solid #111a16;
+    border-radius: 50%;
+    height: 13px;
+    position: absolute;
+    right: 5px;
+    top: 4px;
+    width: 13px;
+}
+
+.cashly-widget-tooltip {
+    background: #17231d;
+    border: 1px solid var(--widget-line);
+    border-radius: 8px;
+    bottom: 83px;
+    color: var(--widget-ink);
+    font-size: 0.75rem;
+    opacity: 0;
+    padding: 7px 10px;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    transform: translateY(4px);
+    transition: opacity 160ms ease, transform 160ms ease;
+    white-space: nowrap;
+}
+
+.cashly-widget-launcher:hover .cashly-widget-tooltip,
+.cashly-widget-launcher:focus-visible .cashly-widget-tooltip {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.cashly-widget-panel {
+    background:
+        radial-gradient(ellipse at 50% 0%, rgba(84, 150, 103, 0.12), transparent 60%),
+        var(--widget-panel);
+    border: 1px solid var(--widget-line);
+    border-radius: 19px;
+    bottom: 88px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5),
+                0 0 24px rgba(223, 194, 123, 0.08);
+    display: flex;
+    flex-direction: column;
+    height: min(590px, calc(100vh - 130px));
+    height: min(590px, calc(100dvh - 130px));
+    max-height: 590px;
+    opacity: 0;
+    overflow: hidden;
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    transform: translateY(14px) scale(0.98);
+    transform-origin: bottom right;
+    transition: opacity 190ms ease, transform 190ms ease, visibility 190ms ease;
+    visibility: hidden;
+    width: min(390px, calc(100vw - 32px));
+}
+
+.cashly-widget.is-open .cashly-widget-panel {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0) scale(1);
+    visibility: visible;
+}
+
+.cashly-widget-header {
+    align-items: center;
+    background: rgba(23, 35, 29, 0.88);
+    border-bottom: 1px solid var(--widget-line);
+    display: flex;
+    flex: 0 0 auto;
+    gap: 10px;
+    min-height: 66px;
+    padding: 10px 14px;
+}
+
+.cashly-widget-header > img {
+    background: rgba(223, 194, 123, 0.1);
+    border-radius: 50%;
+    object-fit: contain;
+}
+
+.cashly-widget-header div {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    line-height: 1.35;
+}
+
+.cashly-widget-header strong {
+    font-size: 0.91rem;
+}
+
+.cashly-widget-header div span,
+.cashly-widget-note {
+    color: var(--widget-muted);
+    font-size: 0.68rem;
+}
+
+.cashly-widget-close {
+    align-items: center;
+    background: transparent;
+    border: 1px solid var(--widget-line);
+    border-radius: 50%;
+    color: var(--widget-muted);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 1.35rem;
+    height: 34px;
+    justify-content: center;
+    line-height: 1;
+    width: 34px;
+}
+
+.cashly-widget-close:hover,
+.cashly-widget-close:focus-visible {
+    border-color: var(--widget-gold);
+    color: var(--widget-gold);
+}
+
+.cashly-widget-messages {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px 13px;
+    position: relative;
+    scroll-behavior: smooth;
+}
+
+.cashly-widget-messages::before {
+    color: rgba(223, 194, 123, 0.1);
+    content: "₹";
+    font-size: 8rem;
+    font-weight: 700;
+    line-height: 1;
+    pointer-events: none;
+    position: absolute;
+    right: 12px;
+    top: 24px;
+    transform: rotate(-12deg);
+    z-index: 0;
+}
+
+.cashly-widget-coin {
+    animation: cashly-widget-coin-float 9s ease-in-out infinite;
+    background: radial-gradient(circle at 30% 26%, #fff1b1 0 7%, #e8bc4e 28%, #a66c1d 100%);
+    border: 1px solid rgba(255, 232, 179, 0.45);
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 3px rgba(255, 234, 174, 0.2),
+                0 0 14px rgba(223, 194, 123, 0.14);
+    height: 20px;
+    opacity: 0.27;
+    pointer-events: none;
+    position: absolute;
+    right: 34px;
+    top: 42%;
+    transform-style: preserve-3d;
+    width: 20px;
+    z-index: 0;
+}
+
+.cashly-widget-coin::after {
+    color: rgba(92, 59, 15, 0.9);
+    content: "₹";
+    font-size: 0.66rem;
+    font-weight: 800;
+    left: 50%;
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.cashly-widget-message {
+    animation: cashly-widget-message-in 180ms ease-out both;
+    display: flex;
+    gap: 7px;
+    max-width: 94%;
+    position: relative;
+    z-index: 1;
+}
+
+.cashly-widget-message.user {
+    align-self: flex-end;
+}
+
+.cashly-widget-message-content {
+    min-width: 0;
+}
+
+.cashly-widget-avatar {
+    align-self: flex-end;
+    background: radial-gradient(circle at 35% 25%, #f7e9be, #c99a45 72%, #70501d);
+    border: 1px solid rgba(255, 232, 179, 0.5);
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(223, 194, 123, 0.18);
+    flex: 0 0 29px;
+    height: 29px;
+    margin-bottom: 17px;
+    object-fit: cover;
+    object-position: center 26%;
+    width: 29px;
+}
+
+.cashly-widget-name,
+.cashly-widget-time {
+    color: var(--widget-muted);
+    display: block;
+    font-size: 0.59rem;
+    margin: 0 3px 4px;
+}
+
+.cashly-widget-time {
+    margin: 4px 3px 0;
+    text-align: right;
+}
+
+.cashly-widget-bubble {
+    background: var(--widget-raised);
+    border: 1px solid var(--widget-line);
+    border-radius: 14px 14px 14px 4px;
+    color: var(--widget-ink);
+    font-size: 0.78rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    padding: 9px 11px;
+}
+
+.cashly-widget-bubble p {
+    margin: 0;
+}
+
+.cashly-widget-bubble h3 {
+    color: #b9e5c4;
+    font-size: 0.82rem;
+    line-height: 1.4;
+    margin: 0 0 5px;
+}
+
+.cashly-widget-message.user .cashly-widget-bubble {
+    background: rgba(40, 124, 84, 0.28);
+    border-color: rgba(139, 209, 164, 0.25);
+    border-radius: 14px 14px 4px 14px;
+}
+
+.cashly-widget-bubble p + p,
+.cashly-widget-bubble p + ul,
+.cashly-widget-bubble p + ol,
+.cashly-widget-bubble ul + p,
+.cashly-widget-bubble ol + p {
+    margin-top: 7px;
+}
+
+.cashly-widget-bubble ul,
+.cashly-widget-bubble ol {
+    margin: 4px 0;
+    padding-left: 18px;
+}
+
+.cashly-widget-bubble strong {
+    color: var(--widget-gold);
+    font-weight: 700;
+}
+
+.cashly-widget-actions {
+    align-self: flex-start;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.cashly-widget-actions button,
+.cashly-widget-prompts button {
+    background: rgba(223, 194, 123, 0.06);
+    border: 1px solid rgba(223, 194, 123, 0.26);
+    border-radius: 999px;
+    color: var(--widget-ink);
+    cursor: pointer;
+    font-size: 0.67rem;
+    padding: 6px 9px;
+    transition: background 150ms ease, border-color 150ms ease;
+}
+
+.cashly-widget-actions button:hover,
+.cashly-widget-prompts button:hover {
+    background: rgba(223, 194, 123, 0.14);
+    border-color: var(--widget-gold);
+}
+
+.cashly-widget-typing {
+    align-items: center;
+    background: var(--widget-raised);
+    border-radius: 999px;
+    display: flex;
+    gap: 4px;
+    margin-top: auto;
+    padding: 9px 12px;
+    position: relative;
+    z-index: 1;
+    width: max-content;
+}
+
+.cashly-widget-typing[hidden] {
+    display: none;
+}
+
+.cashly-widget-typing span {
+    animation: cashly-widget-pulse 850ms ease-in-out infinite;
+    background: var(--widget-gold);
+    border-radius: 50%;
+    height: 5px;
+    width: 5px;
+}
+
+.cashly-widget-typing span:nth-child(2) {
+    animation-delay: 120ms;
+}
+
+.cashly-widget-typing span:nth-child(3) {
+    animation-delay: 240ms;
+}
+
+.cashly-widget-prompts {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 0 12px 9px;
+}
+
+.cashly-widget-prompts button {
+    flex: 0 0 auto;
+    font-size: 0.64rem;
+    padding: 5px 8px;
+}
+
+.cashly-widget-composer {
+    align-items: center;
+    background: rgba(23, 35, 29, 0.75);
+    border: 1px solid var(--widget-line);
+    border-radius: 14px;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 8px;
+    margin: 0 12px;
+    padding: 5px 6px 5px 11px;
+}
+
+.cashly-widget-composer input {
+    background: transparent;
+    border: 0;
+    color: var(--widget-ink);
+    min-width: 0;
+    outline: none;
+    padding: 8px 0;
+    width: 100%;
+}
+
+.cashly-widget-composer input::placeholder {
+    color: #819087;
+}
+
+.cashly-widget-composer button {
+    background: linear-gradient(135deg, #8bd1a4, #5ca878);
+    border: 0;
+    border-radius: 10px;
+    color: #102016;
+    cursor: pointer;
+    flex: 0 0 35px;
+    font-size: 1.15rem;
+    font-weight: 700;
+    height: 35px;
+}
+
+.cashly-widget-composer button:disabled,
+.cashly-widget-composer input:disabled {
+    cursor: wait;
+    opacity: 0.65;
+}
+
+.cashly-widget-note {
+    flex: 0 0 auto;
+    margin: 7px 12px 10px;
+    text-align: center;
+}
+
+@keyframes cashly-widget-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+}
+
+@keyframes cashly-widget-message-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cashly-widget-pulse {
+    0%, 80%, 100% { opacity: 0.42; transform: translateY(0); }
+    40% { opacity: 1; transform: translateY(-3px); }
+}
+
+@keyframes cashly-widget-coin-float {
+    0%, 100% { transform: translate3d(0, 0, 0) rotateY(0deg); }
+    50% { transform: translate3d(-7px, -10px, 0) rotateY(180deg); }
+}
+
+@media (max-width: 560px) {
+    .cashly-widget {
+        bottom: max(14px, env(safe-area-inset-bottom));
+        right: max(14px, env(safe-area-inset-right));
+    }
+
+    .cashly-widget-launcher {
+        height: 62px;
+        width: 62px;
+    }
+
+    .cashly-widget-panel {
+        bottom: 76px;
+        height: min(560px, calc(100vh - 106px));
+        height: min(560px, calc(100dvh - 106px));
+        width: min(390px, calc(100vw - 44px));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cashly-widget *,
+    .cashly-widget *::before,
+    .cashly-widget *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+.cashly-widget .cashly-tx-card {
+    background: linear-gradient(145deg, rgba(23, 35, 29, 0.92), rgba(14, 21, 18, 0.96));
+    border: 1px solid rgba(223, 194, 123, 0.28);
+    border-radius: 12px;
+    margin-top: 6px;
+    padding: 9px 11px;
+}
+
+.cashly-widget .cashly-tx-card.is-income {
+    border-color: rgba(139, 209, 164, 0.38);
+}
+
+.cashly-widget .cashly-tx-card-top {
+    align-items: center;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+
+.cashly-widget .cashly-tx-badge {
+    color: var(--widget-gold);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.cashly-widget .cashly-tx-card.is-income .cashly-tx-badge {
+    color: var(--widget-green);
+}
+
+.cashly-widget .cashly-tx-amount {
+    color: var(--widget-ink);
+    font-size: 0.92rem;
+}
+
+.cashly-widget .cashly-tx-widget-sub {
+    color: var(--widget-muted);
+    font-size: 0.72rem;
+}

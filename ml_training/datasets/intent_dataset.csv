@@ -1,0 +1,65 @@
+text,intent
+I spent 500 on food,add_expense
+I paid 300 for shopping,add_expense
+I bought groceries for 800,add_expense
+Record an expense of 450,add_expense
+I paid 1200 for electricity,add_expense
+I spent 200 on lunch,add_expense
+Add my taxi expense of 250,add_expense
+I purchased shoes for 1500,add_expense
+My transport expense was 100,add_expense
+I paid 600 for medicine,add_expense
+I spent 900 on clothes,add_expense
+Record my dinner bill of 350,add_expense
+I received 15000 salary,add_income
+I earned 5000 from freelance work,add_income
+Add my income of 20000,add_income
+My salary was credited today,add_income
+I received 3000 as allowance,add_income
+I earned 2500 from my business,add_income
+Record income of 10000,add_income
+I got paid 8000,add_income
+I received money from a client,add_income
+My investment returned 1200,add_income
+I got 500 as pocket money,add_income
+Add my monthly salary,add_income
+What is my current balance?,balance_query
+Show my account balance,balance_query
+How much money do I have?,balance_query
+Tell me my remaining balance,balance_query
+What is my available money?,balance_query
+Calculate my income minus expenses,balance_query
+How much balance is left?,balance_query
+Show my financial balance,balance_query
+How much did I spend this month?,spending_summary
+Show my monthly expenses,spending_summary
+Give me my spending summary,spending_summary
+What are my total expenses?,spending_summary
+Show my spending this year,spending_summary
+How much money did I spend?,spending_summary
+Give me my expense report,spending_summary
+Show my spending details,spending_summary
+Which category costs me the most?,category_query
+Where am I spending the most?,category_query
+Show my highest spending category,category_query
+Which expense category is highest?,category_query
+Tell me my biggest expense category,category_query
+Compare my spending categories,category_query
+Which category has more expenses?,category_query
+Analyze my category spending,category_query
+Hello,greeting
+Hi Cashly,greeting
+Good morning,greeting
+Hey there,greeting
+Hello assistant,greeting
+Hi,greeting
+Good evening,greeting
+How are you Cashly?,greeting
+What can you do?,help
+Help me use BudgetBee,help
+How can I add an expense?,help
+Explain your features,help
+How do I record income?,help
+What commands can I use?,help
+Can you help me?,help
+Tell me how you work,help

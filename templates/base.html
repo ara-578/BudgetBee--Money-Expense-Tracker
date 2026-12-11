@@ -1,0 +1,200 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="{{ budgetbee_theme|default:'dark' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0C100F">
+    <title>{% block title %}BudgetBee{% endblock %}</title>
+    <link rel="icon" href="{% static 'images/budgetbee-favicon.svg' %}?v=3" type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=25">
+    <link rel="stylesheet" href="{% static 'css/cashly-widget.css' %}?v=2">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap"
+          rel="stylesheet">
+    {% block extra_head %}{% endblock %}
+    <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
+    <script src="{% static 'js/app-ui.js' %}?v=9" defer></script>
+</head>
+
+<body class="dashboard-site"{% if user.is_authenticated %} data-profile-theme-url="{% url 'tracker:profile_theme' %}"{% endif %}>
+
+<div class="app-layout" id="top" data-app-layout>
+
+    <aside class="sidebar" id="app-sidebar">
+
+        <a class="brand" href="{% url 'tracker:home' %}" aria-label="BudgetBee dashboard">
+            <img src="{% static 'images/budgetbee.svg' %}?v=6" alt="" class="brand-mark">
+            <span class="brand-copy">
+                <strong>BudgetBee</strong>
+                <small>MONEY, MADE CLEAR</small>
+            </span>
+        </a>
+
+        <p class="nav-label">OVERVIEW</p>
+
+        <nav class="navigation" aria-label="Overview">
+            <a href="{% url 'tracker:home' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'home' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="layout-dashboard" aria-hidden="true">⌂</span><span class="nav-text">Dashboard</span>
+            </a>
+
+            <a href="{% url 'tracker:analytics' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'analytics' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="chart-pie" aria-hidden="true">◷</span><span class="nav-text">Analytics</span>
+            </a>
+
+            <a href="{% url 'tracker:transactions' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'transactions' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="arrow-left-right" aria-hidden="true">↔</span><span class="nav-text">Transactions</span>
+            </a>
+            <a href="{% url 'tracker:bills_receipts' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'bills_receipts' %} active{% endif %}">
+                <span class="nav-icon" aria-hidden="true">▤</span><span class="nav-text">Bills &amp; Receipts</span>
+            </a>
+        </nav>
+
+        <p class="nav-label">MONEY MANAGEMENT</p>
+
+        <nav class="navigation" aria-label="Money management">
+            <a href="{% url 'tracker:add_income' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'add_income' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="trending-up" aria-hidden="true">↗</span><span class="nav-text">Add Income</span>
+            </a>
+
+            <a href="{% url 'tracker:add_expense' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'add_expense' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="trending-down" aria-hidden="true">↙</span><span class="nav-text">Add Expense</span>
+            </a>
+            <a href="{% url 'tracker:budgets' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'budgets' or request.resolver_match.url_name == 'add_budget' or request.resolver_match.url_name == 'edit_budget' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="wallet" aria-hidden="true">◉</span>
+                <span class="nav-text">Budgets</span>
+            </a>
+            <a href="{% url 'tracker:cashly_chat' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'cashly_chat' %} active{% endif %}">
+                <img src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                     alt="" class="nav-icon cashly-nav-icon">
+                <span class="nav-text">Cashly Assistant</span>
+            </a>
+
+            <a href="{% url 'tracker:savings_goals' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'savings_goals' or request.resolver_match.url_name == 'add_savings_goal' or request.resolver_match.url_name == 'edit_savings_goal' or request.resolver_match.url_name == 'delete_savings_goal' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="target" aria-hidden="true">◎</span>
+                <span class="nav-text">Savings Goals</span>
+            </a>
+
+            <a href="{% url 'tracker:expense_suggestions' %}"
+               class="nav-link{% if request.resolver_match.url_name == 'expense_suggestions' %} active{% endif %}">
+                <span class="nav-icon" data-lucide="sparkles" aria-hidden="true">✧</span>
+                <span class="nav-text">Expense Insights</span>
+            </a>
+            <a href="{% url 'tracker:profile' %}"
+               class="nav-link profile-nav-link{% if request.resolver_match.url_name == 'profile' or request.resolver_match.url_name == 'profile_edit' or request.resolver_match.url_name == 'profile_preferences' or request.resolver_match.url_name == 'profile_security' or request.resolver_match.url_name == 'profile_delete' %} active{% endif %}">
+                {% if budgetbee_avatar_url %}
+                    <img src="{{ budgetbee_avatar_url }}" alt="" class="nav-profile-icon">
+                {% else %}
+                    <img src="{% static 'images/profile-icon.svg' %}"
+                         alt="" class="nav-profile-icon">
+                {% endif %}
+                <span class="nav-text">Profile</span>
+            </a>
+        </nav>
+
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="topbar-title">
+                <button class="sidebar-toggle" type="button" data-sidebar-toggle
+                        aria-controls="app-sidebar" aria-expanded="true"
+                        aria-label="Collapse navigation">
+                    <span aria-hidden="true">☰</span>
+                </button>
+                <div>
+                    <p class="topbar-caption">PERSONAL FINANCE</p>
+                    <h2>Your money, at a glance</h2>
+                </div>
+            </div>
+
+            <div class="topbar-actions">
+                <a class="topbar-link" href="{% url 'tracker:transactions' %}">Transactions</a>
+                <a class="topbar-action" href="{% url 'tracker:add_income' %}">+ Add income</a>
+                <button class="theme-toggle" type="button" data-theme-toggle
+                        aria-label="Switch to dark mode" aria-pressed="false">
+                    <span class="theme-toggle-icon" data-theme-icon aria-hidden="true">☾</span>
+                    <span data-theme-label>Dark mode</span>
+                </button>
+                <span class="topbar-badge"><span class="status-dot"></span>One clear view of your finances</span>
+                <details class="navbar-profile-menu">
+                        <summary class="navbar-profile-button" aria-label="Open profile menu">
+                            {% if budgetbee_avatar_url %}
+                                <img src="{{ budgetbee_avatar_url }}" alt="" class="navbar-profile-avatar">
+                            {% else %}
+                                <img src="{% static 'images/profile-icon.svg' %}"
+                                     alt="" class="navbar-profile-avatar">
+                            {% endif %}
+                        </summary>
+                        <div class="navbar-profile-dropdown">
+                            <div class="navbar-profile-user">
+                                {% if budgetbee_avatar_url %}
+                                    <img src="{{ budgetbee_avatar_url }}" alt="" class="navbar-profile-dropdown-avatar">
+                                {% else %}
+                                    <img src="{% static 'images/profile-icon.svg' %}"
+                                         alt="" class="navbar-profile-dropdown-avatar">
+                                {% endif %}
+                                <div>
+                                    <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+                                    <small>{{ request.user.email|default:"Email not added" }}</small>
+                                </div>
+                            </div>
+                            <a href="{% url 'tracker:profile' %}">Profile</a>
+                            <a href="{% url 'tracker:profile_edit' %}">Edit Profile</a>
+                            <a href="{% url 'tracker:profile_security' %}">Change Password</a>
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit">Logout</button>
+                            </form>
+                        </div>
+                </details>
+            </div>
+        </header>
+
+        {% if messages %}
+            <div class="messages" role="status" aria-live="polite">
+                {% for message in messages %}
+                    <div class="message {{ message.tags }}">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        {% block content %}
+        {% endblock %}
+
+        <footer class="app-footer">
+            <span>© {% now "Y" %} BudgetBee</span>
+            <nav aria-label="Footer navigation">
+                <a href="{% url 'tracker:home' %}">Dashboard</a>
+                <a href="{% url 'tracker:transactions' %}">Transactions</a>
+                <a href="#top">Back to top ↑</a>
+            </nav>
+        </footer>
+
+    </main>
+
+</div>
+
+{% if user.is_authenticated %}
+    {% include "partials/cashly_widget.html" %}
+    <script src="{% static 'js/cashly-format.js' %}?v=3" defer></script>
+    <script src="{% static 'js/cashly-widget.js' %}?v=2" defer></script>
+{% endif %}
+
+{% block extra_scripts %}{% endblock %}
+
+</body>
+</html>

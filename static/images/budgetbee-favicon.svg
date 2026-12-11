@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="wallet" x1="10" y1="9" x2="54" y2="57" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#347A55"/>
+      <stop offset="1" stop-color="#123B29"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="20" y1="21" x2="47" y2="44" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5DEA0"/>
+      <stop offset=".52" stop-color="#D5B66A"/>
+      <stop offset="1" stop-color="#A97F38"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="17" fill="#0F2117" stroke="#D5B66A" stroke-width="2"/>
+  <path d="M12 18a5 5 0 0 1 5-5h28a5 5 0 0 1 5 5v4H16a7 7 0 0 0-7 7V18Z"
+        fill="#477A56" stroke="#BBD6BE" stroke-opacity=".5"/>
+  <path d="M9 29a7 7 0 0 1 7-7h35a4 4 0 0 1 4 4v23a5 5 0 0 1-5 5H16a7 7 0 0 1-7-7V29Z"
+        fill="url(#wallet)" stroke="#D5E4D2" stroke-opacity=".55"/>
+  <path d="M39 31h16v13H41a6.5 6.5 0 0 1 0-13h-2Z" fill="#204E35" stroke="url(#gold)" stroke-width="1.6"/>
+  <circle cx="45" cy="37.5" r="1.8" fill="#E9D28F"/>
+  <path d="m16 40 7-5 6 2 11-12m0 0h-6m6 0v6"
+        stroke="url(#gold)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8"/>
+</svg>

@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% block title %}Bills & Receipts | BudgetBee{% endblock %}
+
+{% block content %}
+<div class="page-heading" data-reveal>
+    <div>
+        <p class="eyebrow">DOCUMENTS</p>
+        <h1>Bills &amp; Receipts</h1>
+        <p>{{ receipt_count }} uploaded receipt{{ receipt_count|pluralize }} across {{ expense_count }} expense record{{ expense_count|pluralize }}.</p>
+    </div>
+    <div class="heading-actions">
+        <a href="{% url 'tracker:add_expense' %}" class="btn btn-expense">+ Add Expense Receipt</a>
+    </div>
+</div>
+
+<form class="filter-card" method="get" data-reveal>
+    <div class="filter-grid">
+        <div class="filter-field">
+            <label for="receipt-search">Search</label>
+            <input id="receipt-search" type="search" name="q" value="{{ search_query }}" placeholder="Description or filename">
+        </div>
+        <div class="filter-field">
+            <label for="receipt-category">Category</label>
+            <select id="receipt-category" name="category">
+                <option value="">All categories</option>
+                {% for category in categories %}
+                    <option value="{{ category.pk }}" {% if selected_category == category.pk|stringformat:"s" %}selected{% endif %}>{{ category.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-field">
+            <label for="receipt-month">Month</label>
+            <input id="receipt-month" type="number" name="month" min="1" max="12" value="{{ selected_month }}" placeholder="MM">
+        </div>
+        <div class="filter-field">
+            <label for="receipt-year">Year</label>
+            <input id="receipt-year" type="number" name="year" min="1900" max="2100" value="{{ selected_year }}" placeholder="YYYY">
+        </div>
+        <div class="filter-field">
+            <label for="receipt-amount">Amount</label>
+            <input id="receipt-amount" type="text" name="amount" value="{{ amount }}" placeholder="₹0.00">
+        </div>
+        <div class="filter-field">
+            <label for="receipt-type">File type</label>
+            <select id="receipt-type" name="file_type">
+                <option value="">All types</option>
+                <option value="jpg" {% if selected_file_type == "jpg" %}selected{% endif %}>JPG</option>
+                <option value="jpeg" {% if selected_file_type == "jpeg" %}selected{% endif %}>JPEG</option>
+                <option value="png" {% if selected_file_type == "png" %}selected{% endif %}>PNG</option>
+                <option value="pdf" {% if selected_file_type == "pdf" %}selected{% endif %}>PDF</option>
+            </select>
+        </div>
+    </div>
+    <div class="filter-actions">
+        <button type="submit" name="show" value="all" class="btn btn-primary">Show All</button>
+        <button type="submit" name="show" value="without_receipts" class="btn btn-secondary">Without Receipts</button>
+        <a href="{% url 'tracker:bills_receipts' %}" class="btn btn-secondary">Clear</a>
+    </div>
+</form>
+
+{% if page_obj.object_list %}
+<div class="bill-grid" data-reveal>
+    {% for transaction in page_obj %}
+    <article class="bill-card">
+        {% if transaction.receipt %}
+            <div class="bill-preview">
+                {% with receipt_name=transaction.receipt.name|lower %}
+                    {% if receipt_name|slice:"-4:" == ".jpg" or receipt_name|slice:"-5:" == ".jpeg" or receipt_name|slice:"-4:" == ".png" %}
+                        <img src="{% url 'tracker:receipt_view' transaction.pk %}" alt="{{ transaction.description }}">
+                    {% elif receipt_name|slice:"-4:" == ".pdf" %}
+                        <iframe src="{% url 'tracker:receipt_view' transaction.pk %}#toolbar=0" title="{{ transaction.description }}"></iframe>
+                    {% endif %}
+                {% endwith %}
+            </div>
+        {% else %}
+            <div class="bill-preview bill-preview-empty">
+                <span aria-hidden="true">▤</span>
+                <p>No receipt uploaded</p>
+            </div>
+        {% endif %}
+        <div class="bill-card-body">
+            <div class="bill-card-heading">
+                <div>
+                    <p class="eyebrow">{{ transaction.category.name }}</p>
+                    <h3>{{ transaction.description|default:"Expense" }}</h3>
+                </div>
+                <strong class="amount-expense">− ₹{{ transaction.amount|indian_format }}</strong>
+            </div>
+            <div class="bill-meta">
+                <span>{{ transaction.date|date:"d M Y" }}</span>
+                <span>{{ transaction.get_payment_method_display }}</span>
+                {% if transaction.receipt %}
+                    <span>{{ transaction.receipt.name|cut:"receipts/" }}</span>
+                {% endif %}
+            </div>
+            {% if transaction.receipt %}
+            <div class="bill-actions">
+                <a href="{% url 'tracker:receipt_view' transaction.pk %}" target="_blank" rel="noopener noreferrer">View Bill</a>
+                <a href="{% url 'tracker:receipt_download' transaction.pk %}">Download</a>
+                <a href="{% url 'tracker:edit_transaction' transaction.pk %}">Related Transaction</a>
+                <form method="post" action="{% url 'tracker:receipt_delete' transaction.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" onclick="return confirm('Remove this receipt?');">Delete</button>
+                </form>
+            </div>
+            {% endif %}
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state" data-reveal>
+    <h3>No matching bills or receipts</h3>
+    <p>Adjust your filters or upload a receipt to an expense.</p>
+</div>
+{% endif %}
+{% endblock %}

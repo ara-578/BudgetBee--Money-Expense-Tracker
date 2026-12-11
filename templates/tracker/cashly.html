@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Cashly | BudgetBee{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/cashly.css' %}?v=8">
+{% endblock %}
+
+{% block content %}
+<div class="cashly-page"
+      data-api-url="{% url 'tracker:cashly_api' %}"
+      data-clear-url="{% url 'tracker:cashly_clear' %}"
+      data-history-url="{% url 'tracker:cashly_history' %}"
+      data-robot-url="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars">
+    <header class="cashly-heading">
+        <div>
+            <span class="cashly-kicker">YOUR PERSONAL FINANCE ASSISTANT</span>
+            <h1>Cashly</h1>
+            <p>Ask about your finances, review transactions, and get clear next steps.</p>
+        </div>
+        <button class="cashly-clear" id="cashlyClear" type="button">
+            Clear conversation
+        </button>
+    </header>
+
+    <section class="cashly-workspace" aria-label="Cashly assistant">
+        <aside class="cashly-profile">
+            <a class="cashly-user-card" href="{% url 'tracker:profile' %}">
+                {% if budgetbee_avatar_url %}
+                    <img src="{{ budgetbee_avatar_url }}" alt="" class="cashly-user-avatar">
+                {% else %}
+                    <span class="cashly-user-avatar cashly-user-default" aria-hidden="true">
+                        {{ request.user.first_name|default:request.user.username|first|upper }}
+                    </span>
+                {% endif %}
+                <span>
+                    <small>Signed in as</small>
+                    <strong>{{ request.user.get_full_name|default:request.user.username }}</strong>
+                </span>
+                <b aria-hidden="true">›</b>
+            </a>
+            <div class="cashly-robot-wrap">
+                <img
+                    class="cashly-robot"
+                    src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                    alt="Cashly, your BudgetBee assistant"
+                    width="230"
+                    height="230"
+                >
+            </div>
+            <p class="cashly-profile-eyebrow">YOUR LOCAL FINANCE ASSISTANT</p>
+            <h2>Cashly</h2>
+            <p class="cashly-profile-copy">
+                Uses your BudgetBee records and a local finance knowledge base.
+                No hosted AI service is used.
+            </p>
+            <ul class="cashly-capabilities">
+                <li><span aria-hidden="true">✓</span> Recorded balances and spending</li>
+                <li><span aria-hidden="true">✓</span> Transaction entry with confirmation</li>
+                <li><span aria-hidden="true">✓</span> General finance notes with sources</li>
+            </ul>
+        </aside>
+
+        <section class="cashly-chat" aria-label="Chat with Cashly">
+            <header class="cashly-chat-header">
+                <img class="cashly-avatar"
+                     src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                     alt="">
+                <div>
+                    <strong>Cashly</strong>
+                    <span>Your Personal Finance Assistant · Local Mode</span>
+                </div>
+                <span class="cashly-status"><i aria-hidden="true"></i> Online</span>
+                <button class="cashly-chat-toggle" id="cashlyToggle"
+                        type="button" aria-expanded="true"
+                        aria-controls="cashlyChatBody"
+                        aria-label="Collapse Cashly chat"
+                        title="Collapse Cashly chat">
+                    <span aria-hidden="true">−</span>
+                </button>
+            </header>
+
+            <div class="cashly-chat-body" id="cashlyChatBody">
+                <div class="cashly-messages" id="cashlyMessages"
+                     role="log" aria-live="polite" aria-relevant="additions text">
+                    <div class="cashly-coin-field" aria-hidden="true">
+                        <span></span><span></span><span></span><span></span><span></span>
+                        <i></i><i></i><i></i><i></i>
+                        <b class="cashly-rupee-particle">₹</b>
+                        <b class="cashly-rupee-particle">₹</b>
+                        <b class="cashly-rupee-particle">₹</b>
+                    </div>
+                    {% if not chat_history %}
+                    <div class="cashly-message assistant-row">
+                        <img class="cashly-message-avatar"
+                             src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                             alt="">
+                        <div class="cashly-message-content">
+                            <span class="cashly-message-name">Cashly</span>
+                            <div class="cashly-bubble">
+                                Hi! I’m Cashly. I can answer questions using your
+                                recorded BudgetBee transactions, share general
+                                finance information, and prepare entries for your
+                                confirmation.
+                            </div>
+                            <time class="cashly-message-time"
+                                  datetime="{% now 'c' %}">{% now "H:i" %}</time>
+                        </div>
+                    </div>
+                    {% else %}
+                        {% for item in chat_history %}
+                        <div class="cashly-message {% if item.role == 'user' %}user-row{% else %}assistant-row{% endif %}">
+                            {% if item.role == 'assistant' %}
+                            <img class="cashly-message-avatar"
+                                 src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                                 alt="">
+                            {% endif %}
+                            <div class="cashly-message-content">
+                                {% if item.role == 'assistant' %}
+                                <span class="cashly-message-name">Cashly</span>
+                                {% endif %}
+                                <div class="cashly-bubble">{{ item.content }}</div>
+                                <time class="cashly-message-time"
+                                      datetime="{{ item.created_at|date:'c' }}">{{ item.created_at|date:"H:i" }}</time>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                    <div class="cashly-typing" id="cashlyTyping" role="status" aria-label="Cashly is responding" hidden>
+                        <span></span><span></span><span></span>
+                    </div>
+                </div>
+
+                <div class="cashly-prompts" aria-label="Quick actions">
+                <button type="button" data-message="Add income.">Add Income</button>
+                <button type="button" data-message="Add an expense.">Add Expense</button>
+                <button type="button" data-message="Show my balance.">Check Balance</button>
+                <button type="button" data-message="Show my monthly summary.">Monthly Summary</button>
+                <button type="button" data-message="Analyze my spending.">Spending Analysis</button>
+                <button type="button" data-message="Show my transaction history.">Transaction History</button>
+                <button type="button" data-message="Set a budget.">Manage Budget</button>
+                <button type="button" data-message="Set a savings goal.">Savings Goals</button>
+                </div>
+
+                <form class="cashly-composer" id="cashlyForm">
+                    {% csrf_token %}
+                    <label class="visually-hidden" for="cashlyInput">Message Cashly</label>
+                    <a class="cashly-composer-attachment"
+                       href="{% url 'tracker:add_expense' %}"
+                       aria-label="Add an expense with a receipt"
+                       title="Add an expense with a receipt">
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"></path>
+                        </svg>
+                    </a>
+                    <input
+                        id="cashlyInput"
+                        name="message"
+                        type="text"
+                        maxlength="1000"
+                        placeholder="Ask about your money..."
+                        autocomplete="off"
+                        required
+                    >
+                    <button id="cashlySend" type="submit" aria-label="Send message">
+                        <span aria-hidden="true">↑</span>
+                    </button>
+                </form>
+                <p class="cashly-disclaimer">
+                    Transaction details are saved only after you confirm. General
+                    information is educational, not personal financial advice.
+                </p>
+            </div>
+        </section>
+    </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/cashly.js' %}?v=10" defer></script>
+{% endblock %}

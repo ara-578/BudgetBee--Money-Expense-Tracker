@@ -1,0 +1,86 @@
+text,category
+I ate lunch at a restaurant,Food & Dining
+I bought dinner and snacks,Food & Dining
+I paid for coffee and breakfast,Food & Dining
+My restaurant food bill,Food & Dining
+I ordered pizza for dinner,Food & Dining
+I purchased vegetables,Groceries
+I bought groceries,Groceries
+Supermarket shopping for provisions,Groceries
+I purchased rice and fruits,Groceries
+Monthly grocery bill,Groceries
+I purchased new clothes,Shopping
+I bought shoes,Shopping
+Shopping at the mall,Shopping
+I purchased a new bag,Shopping
+I bought a dress,Shopping
+I paid for bus travel,Transportation
+My taxi fare,Transportation
+I purchased petrol,Transportation
+Train ticket payment,Transportation
+Auto rickshaw fare,Transportation
+I paid electricity bill,Bills & Utilities
+My water bill payment,Bills & Utilities
+Internet bill,Bills & Utilities
+Mobile recharge payment,Bills & Utilities
+Monthly utility bill,Bills & Utilities
+I paid my house rent,Rent
+Monthly room rent,Rent
+Apartment rental payment,Rent
+My house rental expense,Rent
+I paid rent,Rent
+I bought medicine,Healthcare
+Hospital bill payment,Healthcare
+Doctor consultation fee,Healthcare
+Medical expenses,Healthcare
+I paid for healthcare,Healthcare
+I purchased college books,Education
+School fee payment,Education
+Online course fee,Education
+Tuition payment,Education
+Educational materials,Education
+I watched a movie,Entertainment
+Cinema ticket payment,Entertainment
+Gaming expenses,Entertainment
+Entertainment subscription event,Entertainment
+I paid for a concert,Entertainment
+I visited a salon,Personal Care
+Haircut payment,Personal Care
+Personal grooming expense,Personal Care
+Beauty care payment,Personal Care
+I paid for a haircut,Personal Care
+Netflix monthly subscription,Subscriptions
+Spotify subscription payment,Subscriptions
+Software subscription fee,Subscriptions
+Monthly streaming subscription,Subscriptions
+I renewed my subscription,Subscriptions
+I went on a holiday,Travel
+Vacation hotel booking,Travel
+Travel accommodation expense,Travel
+Trip booking payment,Travel
+Tour package expense,Travel
+My monthly salary was credited,Salary
+I received my salary,Salary
+Company salary payment,Salary
+Monthly payroll income,Salary
+I got my salary,Salary
+I received freelance payment,Freelance
+Client paid for my project,Freelance
+Freelancing income,Freelance
+I earned money from a freelance project,Freelance
+Freelance work payment,Freelance
+My business generated income,Business
+I received business profit,Business
+Business sales revenue,Business
+My shop earned money,Business
+I received business earnings,Business
+I received dividend income,Investments
+Investment returns credited,Investments
+Mutual fund profit,Investments
+Stock investment returns,Investments
+I earned investment income,Investments
+I received pocket money,Allowance
+My monthly allowance,Allowance
+Parents gave me money,Allowance
+I received an allowance,Allowance
+Pocket money received,Allowance

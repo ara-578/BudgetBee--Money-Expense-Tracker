@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}{{ page_title }} | BudgetBee{% endblock %}
+
+{% block content %}
+
+<div class="page-heading">
+    <div>
+        <h1>{{ page_title }}</h1>
+        <p>Keep your finances organized with BudgetBee.</p>
+    </div>
+
+    <a href="{% url 'tracker:transactions' %}" class="btn btn-secondary">
+        ← Back to transactions
+    </a>
+</div>
+
+<div class="form-card">
+
+    <div class="form-header
+        {% if transaction_type == 'income' %}income-header{% else %}expense-header{% endif %}">
+
+        <div class="form-icon">
+            {% if transaction_type == 'income' %}
+                ↗
+            {% else %}
+                ↙
+            {% endif %}
+        </div>
+
+        <div>
+            <h3>
+                {% if transaction_type == 'income' %}
+                    Income Details
+                {% else %}
+                    Expense Details
+                {% endif %}
+            </h3>
+
+            <p>Enter the details below.</p>
+        </div>
+
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="transaction-form">
+
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+            <div class="form-errors">
+                {{ form.non_field_errors }}
+            </div>
+        {% endif %}
+
+        <div class="form-group amount-group">
+            <label for="{{ form.amount.id_for_label }}">Amount (₹)</label>
+            {{ form.amount }}
+            {{ form.amount.errors }}
+        </div>
+
+        <div class="form-row">
+
+            <div class="form-group">
+                <label for="{{ form.category.id_for_label }}">Category</label>
+                {{ form.category }}
+                {{ form.category.errors }}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.date.id_for_label }}">Date</label>
+                {{ form.date }}
+                {{ form.date.errors }}
+            </div>
+
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.description.id_for_label }}">Description</label>
+            {{ form.description }}
+            {{ form.description.errors }}
+        </div>
+
+        <div class="form-group">
+            <label for="{{ form.payment_method.id_for_label }}">Payment Method</label>
+            {{ form.payment_method }}
+            {{ form.payment_method.errors }}
+        </div>
+
+        {% if transaction_type == "expense" %}
+            <div class="form-group">
+                <label for="{{ form.receipt.id_for_label }}">Upload Bill / Receipt</label>
+                {{ form.receipt }}
+                {{ form.receipt.errors }}
+                <div id="receipt-preview" class="receipt-preview" hidden>
+                    <img id="receipt-preview-image" alt="Selected receipt preview">
+                    <p id="receipt-preview-meta"></p>
+                </div>
+
+                {% if transaction and transaction.receipt %}
+                    <p class="current-file">
+                        Current receipt:
+                        <a href="{% url 'tracker:receipt_view' transaction.pk %}" target="_blank" rel="noopener noreferrer">
+                            View receipt
+                        </a>
+                    </p>
+                {% endif %}
+            </div>
+        {% endif %}
+
+        <div class="form-group">
+            <label for="{{ form.notes.id_for_label }}">Notes</label>
+            {{ form.notes }}
+            {{ form.notes.errors }}
+        </div>
+
+        <div class="form-actions">
+
+            <a href="{% url 'tracker:transactions' %}" class="btn btn-secondary">
+                Cancel
+            </a>
+
+            <button type="submit"
+                    class="btn {% if transaction_type == 'income' %}btn-income{% else %}btn-expense{% endif %}">
+                {% if transaction %}
+                    Update Transaction
+                {% elif transaction_type == 'income' %}
+                    Save Income
+                {% else %}
+                    Save Expense
+                {% endif %}
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const input = document.getElementById("id_receipt");
+    const preview = document.getElementById("receipt-preview");
+    const image = document.getElementById("receipt-preview-image");
+    const meta = document.getElementById("receipt-preview-meta");
+    if (!input || !preview || !image || !meta) return;
+
+    input.addEventListener("change", function () {
+        const file = input.files && input.files[0];
+        if (!file) {
+            preview.hidden = true;
+            return;
+        }
+        const size = file.size < 1024 * 1024
+            ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+            : `${(file.size / (1024 * 1024)).toFixed(1)} MB`;
+        meta.textContent = `${file.name} · ${size}`;
+        if (file.type.startsWith("image/")) {
+            const reader = new FileReader();
+            reader.onload = function () {
+                image.src = reader.result;
+                preview.hidden = false;
+            };
+            reader.readAsDataURL(file);
+        } else {
+            image.removeAttribute("src");
+            preview.hidden = false;
+        }
+    });
+})();
+</script>
+<style>
+.receipt-preview {
+    margin-top: 10px;
+    max-width: 260px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--card);
+}
+.receipt-preview img {
+    width: 100%;
+    max-height: 180px;
+    object-fit: contain;
+}
+.receipt-preview p {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+</style>
+{% endblock %}

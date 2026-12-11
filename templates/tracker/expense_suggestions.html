@@ -1,0 +1,98 @@
+
+{% extends "base.html" %}
+
+{% block title %}Expense Insights | BudgetBee{% endblock %}
+
+{% block content %}
+<section class="page-section expense-insights-page">
+
+    <div class="page-heading">
+        <p class="eyebrow">SMART MONEY HABITS</p>
+        <h1>Expense Control Insights</h1>
+        <p>Understand your spending and identify ways to save.</p>
+    </div>
+
+    <div class="savings-summary-grid">
+        <article class="savings-summary-card">
+            <span>{{ month_name }} Expenses</span>
+            <h2>₹{{ current_total|floatformat:2 }}</h2>
+        </article>
+
+        <article class="savings-summary-card">
+            <span>{{ previous_month_name }} Expenses</span>
+            <h2>₹{{ previous_total|floatformat:2 }}</h2>
+        </article>
+    </div>
+
+    {% if monthly_difference != None %}
+        <div class="insight-summary">
+            {% if monthly_difference > 0 %}
+                <h3>Spending has increased</h3>
+                <p>
+                    Expenses are up by ₹{{ monthly_difference|floatformat:2 }}
+                    ({{ monthly_percentage|floatformat:1 }}%)
+                    compared with last month.
+                </p>
+                <p>Review optional purchases and recurring costs.</p>
+            {% elif monthly_difference < 0 %}
+                <h3>Good work! Spending has decreased.</h3>
+                <p>
+                    Expenses are down by
+                    ₹{{ monthly_difference|stringformat:".2f"|slice:"1:" }}
+                    compared with last month.
+                </p>
+            {% else %}
+                <h3>Spending is unchanged</h3>
+                <p>Your recorded expenses match last month's total.</p>
+            {% endif %}
+        </div>
+    {% else %}
+        <div class="insight-summary">
+            <h3>Not enough comparison data</h3>
+            <p>Record expenses in two consecutive months to compare trends.</p>
+        </div>
+    {% endif %}
+
+    <h2 class="insights-section-heading">Category-wise Suggestions</h2>
+
+    {% if category_insights %}
+        <div class="insight-list">
+            {% for item in category_insights %}
+                <article class="insight-card">
+                    <div class="insight-card-heading">
+                        <h3>{{ item.name }}</h3>
+                        <span class="insight-status {{ item.status }}">
+                            {{ item.status|title }}
+                        </span>
+                    </div>
+
+                    <p>Current spending:
+                        <strong>₹{{ item.current|floatformat:2 }}</strong>
+                    </p>
+
+                    <p>Previous month:
+                        ₹{{ item.previous|floatformat:2 }}
+                    </p>
+
+                    {% if item.percentage != None %}
+                        <p>Change:
+                            {{ item.percentage|floatformat:1 }}%
+                        </p>
+                    {% endif %}
+
+                    <div class="insight-recommendation">
+                        <strong>Suggestion</strong>
+                        <p>{{ item.suggestion }}</p>
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="savings-empty">
+            <h3>No expense records found</h3>
+            <p>Add expense transactions to receive spending suggestions.</p>
+        </div>
+    {% endif %}
+
+</section>
+{% endblock %}

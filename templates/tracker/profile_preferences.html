@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}?v=1">
+{% endblock %}
+
+{% block title %}Account Preferences | BudgetBee{% endblock %}
+
+{% block content %}
+<div class="profile-page" data-reveal>
+    <div class="profile-section-heading">
+        <div><p class="eyebrow">ACCOUNT SETTINGS</p><h1>Preferences &amp; Notifications</h1></div>
+        <a class="btn btn-secondary" href="{% url 'tracker:profile' %}">Back to Profile</a>
+    </div>
+    <nav class="profile-tabs" aria-label="Profile sections">
+        <a href="{% url 'tracker:profile' %}">Overview</a>
+        <a href="{% url 'tracker:profile_edit' %}">Edit Profile</a>
+        <a class="active" href="{% url 'tracker:profile_preferences' %}">Preferences</a>
+        <a href="{% url 'tracker:profile_security' %}">Security</a>
+    </nav>
+
+    <form class="profile-form-card preferences-form" method="post" id="preferences-form">
+        {% csrf_token %}
+        <div class="preference-layout">
+            <section>
+                <p class="eyebrow">DISPLAY</p>
+                <h2>Appearance &amp; formatting</h2>
+                {% for field in preferences_form %}
+                    {% if field.name in "theme currency date_format compact_dashboard show_financial_summary" %}
+                    <div class="form-group preference-control">
+                        {% if field.field.widget.input_type == "checkbox" %}
+                            <label class="toggle-row">
+                                {{ field }}
+                                <span><strong>{{ field.label }}</strong></span>
+                            </label>
+                        {% else %}
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                        {% endif %}
+                        {{ field.errors }}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+            </section>
+            <section>
+                <p class="eyebrow">NOTIFICATIONS</p>
+                <h2>Supported alerts</h2>
+                {% for field in preferences_form %}
+                    {% if field.name in "budget_alerts spending_alerts savings_reminders recurring_reminders monthly_summaries" %}
+                    <div class="form-group preference-control">
+                        <label class="toggle-row">
+                            {{ field }}
+                            <span><strong>{{ field.label }}</strong></span>
+                        </label>
+                        {{ field.errors }}
+                    </div>
+                    {% endif %}
+                {% endfor %}
+                <p class="preference-note">Preferences are stored with your account. Reminder delivery is enabled only for supported app notifications.</p>
+            </section>
+        </div>
+        <div class="profile-form-actions">
+            <a class="btn btn-secondary" href="{% url 'tracker:profile' %}">Cancel</a>
+            <button type="submit" class="btn btn-primary">Save Preferences</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const themeSelect = document.querySelector('[name="theme"]');
+    if (!themeSelect) return;
+    themeSelect.addEventListener("change", function () {
+        const theme = themeSelect.value === "light" ? "light" : "dark";
+        window.localStorage.setItem("budgetbee-theme", theme);
+        document.documentElement.dataset.theme = theme;
+    });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}?v=1">
+{% endblock %}
+
+{% block title %}Delete Account | BudgetBee{% endblock %}
+
+{% block content %}
+<div class="profile-page" data-reveal>
+    <div class="profile-delete-card">
+        <p class="eyebrow">PERMANENT ACCOUNT ACTION</p>
+        <h1>Delete your BudgetBee account?</h1>
+        <p>This removes your account, transactions, budgets, savings goals, receipts, profile photo, Cashly history and other associated records. This action cannot be undone.</p>
+        <form method="post">
+            {% csrf_token %}
+            {% for field in delete_form %}
+                <div class="form-group">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+            <div class="profile-form-actions">
+                <a class="btn btn-secondary" href="{% url 'tracker:profile_security' %}">Cancel</a>
+                <button type="submit" class="btn btn-danger">Permanently Delete Account</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

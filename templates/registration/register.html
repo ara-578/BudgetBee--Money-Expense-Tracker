@@ -1,0 +1,62 @@
+{% extends "base_public.html" %}
+{% load static %}
+
+{% block body_class %}auth-site{% endblock %}
+
+{% block title %}Create account | BudgetBee{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/auth.css' %}?v=2">
+{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+    <section class="auth-card" aria-labelledby="register-title">
+        <div class="auth-brand" aria-label="BudgetBee">
+            <img src="{% static 'images/budgetbee.svg' %}?v=6" alt="" class="auth-brand-mark">
+            <div class="auth-brand-copy">
+                <strong>BudgetBee</strong>
+                <small>MONEY, MADE CLEAR</small>
+            </div>
+        </div>
+
+        <div class="auth-heading">
+            <p class="auth-eyebrow">START YOUR PRIVATE FINANCIAL SPACE</p>
+            <h1 id="register-title">Create Account</h1>
+            <p class="auth-description">Set up a BudgetBee account to track, plan, and review your finances.</p>
+        </div>
+
+        {% if form.errors %}
+        <div class="auth-error" role="alert" aria-live="assertive">
+            Please correct the highlighted fields and try again.
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'tracker:register' %}">
+            {% csrf_token %}
+
+            {% for field in form %}
+            <div class="auth-field">
+                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}
+                <p class="auth-field-error" id="{{ field.id_for_label }}-error">
+                    {% for error in field.errors %}{{ error }}{% endfor %}
+                </p>
+                {% endif %}
+            </div>
+            {% endfor %}
+
+            <button class="auth-submit" type="submit">
+                <span>Create account</span>
+                <span aria-hidden="true">→</span>
+            </button>
+        </form>
+
+        <p class="auth-switch">
+            Already have an account?
+            <a href="{% url 'login' %}">Sign in</a>
+        </p>
+    </section>
+</main>
+{% endblock %}

@@ -1,0 +1,230 @@
+
+{% extends "base.html" %}
+{% load money %}
+
+{% block title %}Budget Management | BudgetBee{% endblock %}
+
+{% block content %}
+<section class="page-section budget-page">
+
+    <div class="page-heading budget-heading">
+        <div>
+            <p class="eyebrow">MONEY MANAGEMENT</p>
+            <h1>Budget Management</h1>
+            <p>Plan your spending and stay in control of your money.</p>
+        </div>
+
+        <a href="{% url 'tracker:add_budget' %}" class="btn-primary">
+            + Create Budget
+        </a>
+    </div>
+
+    <form method="get" class="budget-filter">
+        <div>
+            <label for="month">Month</label>
+            <select name="month" id="month">
+                {% for number, name in months %}
+                    <option value="{{ number }}"
+                        {% if number == selected_month %}selected{% endif %}>
+                        {{ name }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <label for="year">Year</label>
+            <select name="year" id="year">
+                {% for year in years %}
+                    <option value="{{ year }}"
+                        {% if year == selected_year %}selected{% endif %}>
+                        {{ year }}
+                    </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <button type="submit" class="btn-primary">View Budget</button>
+    </form>
+
+    <div class="budget-summary-grid">
+
+        <article class="budget-summary-card">
+            <span>Overall Monthly Budget</span>
+            <h2>
+                {% if overall_budget %}
+                    ₹{{ overall_budget.amount|floatformat:2 }}
+                {% else %}
+                    Not set
+                {% endif %}
+            </h2>
+            <p>{{ month_name }} {{ selected_year }}</p>
+        </article>
+
+        <article class="budget-summary-card">
+            <span>Total Monthly Expenses</span>
+            <h2>₹{{ overall_spent|floatformat:2 }}</h2>
+            <p>All recorded expenses</p>
+        </article>
+
+        <article class="budget-summary-card">
+            <span>Overall Remaining</span>
+            <h2>
+                {% if overall_remaining != None %}
+                    ₹{{ overall_remaining|floatformat:2 }}
+                {% else %}
+                    Not available
+                {% endif %}
+            </h2>
+            <p>
+                {% if overall_remaining != None and overall_remaining < 0 %}
+                    You have exceeded your budget.
+                {% else %}
+                    Based on your overall budget.
+                {% endif %}
+            </p>
+        </article>
+
+    </div>
+
+    {% if overall_budget %}
+    <article class="budget-panel">
+        <div class="budget-panel-heading">
+            <div>
+                <h2>Overall Spending Progress</h2>
+                <p>{{ month_name }} {{ selected_year }}</p>
+            </div>
+            <span class="budget-status {{ overall_status }}">
+                {{ overall_status|title }}
+            </span>
+        </div>
+
+        <div class="budget-progress-track">
+            <div class="budget-progress-fill {{ overall_status }}"
+                 style="width: {{ overall_bar_width }}%">
+            </div>
+        </div>
+
+        <div class="budget-progress-details">
+            <span>₹{{ overall_spent|floatformat:2 }} spent</span>
+            <strong>{{ overall_progress|floatformat:1 }}%</strong>
+            <span>Limit: ₹{{ overall_budget.amount|floatformat:2 }}</span>
+        </div>
+
+        {% if overall_status == "exceeded" %}
+            <p class="budget-alert exceeded">
+                Your overall monthly spending limit has been exceeded.
+            </p>
+        {% elif overall_status == "critical" %}
+            <p class="budget-alert critical">
+                Warning: You have used at least 90% of your budget.
+            </p>
+        {% elif overall_status == "warning" %}
+            <p class="budget-alert warning">
+                You have used at least 75% of your budget.
+            </p>
+        {% endif %}
+
+        <div class="budget-actions">
+            <a href="{% url 'tracker:edit_budget' overall_budget.pk %}">
+                Edit budget
+            </a>
+            <a href="{% url 'tracker:delete_budget' overall_budget.pk %}">
+                Delete budget
+            </a>
+        </div>
+    </article>
+    {% else %}
+    <article class="budget-panel">
+        <h2>No overall budget created</h2>
+        <p>Create an overall budget to monitor all monthly expenses.</p>
+    </article>
+    {% endif %}
+
+    <div class="budget-section-heading">
+        <div>
+            <h2>Category-wise Budgets</h2>
+            <p>Monitor each expense category separately.</p>
+        </div>
+        <a href="{% url 'tracker:add_budget' %}" class="btn-secondary">
+            + Add Category Budget
+        </a>
+    </div>
+
+    {% if budget_rows %}
+        <div class="budget-category-grid">
+            {% for row in budget_rows %}
+            <article class="budget-category-card">
+
+                <div class="budget-card-top">
+                    <div>
+                        <h3>{{ row.budget.category.name }}</h3>
+                        <p>{{ month_name }} {{ selected_year }}</p>
+                    </div>
+                    <span class="budget-status {{ row.status }}">
+                        {{ row.status|title }}
+                    </span>
+                </div>
+
+                <div class="budget-amount">
+                    ₹{{ row.spent|floatformat:2 }}
+                    <small>spent</small>
+                </div>
+
+                <div class="budget-progress-track">
+                    <div class="budget-progress-fill {{ row.status }}"
+                         style="width: {{ row.bar_width }}%">
+                    </div>
+                </div>
+
+                <div class="budget-progress-details">
+                    <span>{{ row.progress|floatformat:1 }}% used</span>
+                    <span>Limit: ₹{{ row.budget.amount|floatformat:2 }}</span>
+                </div>
+
+                <div class="budget-remaining">
+                    {% if row.remaining >= 0 %}
+                        ₹{{ row.remaining|floatformat:2 }} remaining
+                    {% else %}
+                        ₹{{ row.remaining|stringformat:".2f"|slice:"1:" }} over budget
+                    {% endif %}
+                </div>
+
+                {% if row.status == "exceeded" %}
+                    <p class="budget-alert exceeded">
+                        Spending limit exceeded. Review your expenses.
+                    </p>
+                {% elif row.status == "critical" %}
+                    <p class="budget-alert critical">
+                        You are close to your spending limit.
+                    </p>
+                {% elif row.status == "warning" %}
+                    <p class="budget-alert warning">
+                        Keep an eye on your spending.
+                    </p>
+                {% endif %}
+
+                <div class="budget-actions">
+                    <a href="{% url 'tracker:edit_budget' row.budget.pk %}">
+                        Edit
+                    </a>
+                    <a href="{% url 'tracker:delete_budget' row.budget.pk %}">
+                        Delete
+                    </a>
+                </div>
+
+            </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="budget-empty">
+            <h3>No category budgets yet</h3>
+            <p>Create your first category budget to track spending.</p>
+            <a href="{% url 'tracker:add_budget' %}" class="btn-primary">
+                Create Category Budget
+            </a>
+        </div>
+    {% endif %}
+
+</section>
+{% endblock %}

@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}?v=1">
+{% endblock %}
+
+{% block title %}Security Settings | BudgetBee{% endblock %}
+
+{% block content %}
+<div class="profile-page" data-reveal>
+    <div class="profile-section-heading">
+        <div><p class="eyebrow">ACCOUNT SECURITY</p><h1>Security Settings</h1></div>
+        <a class="btn btn-secondary" href="{% url 'tracker:profile' %}">Back to Profile</a>
+    </div>
+    <nav class="profile-tabs" aria-label="Profile sections">
+        <a href="{% url 'tracker:profile' %}">Overview</a>
+        <a href="{% url 'tracker:profile_edit' %}">Edit Profile</a>
+        <a href="{% url 'tracker:profile_preferences' %}">Preferences</a>
+        <a class="active" href="{% url 'tracker:profile_security' %}">Security</a>
+    </nav>
+
+    <div class="profile-security-layout">
+        <section class="profile-form-card security-card">
+            <p class="eyebrow">PASSWORD</p>
+            <h2>Change password</h2>
+            <form method="post" id="password-change-form">
+                {% csrf_token %}
+                {% for field in password_form %}
+                    <div class="form-group password-field">
+                        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        <div class="password-input-wrap">
+                            {{ field }}
+                            <button type="button" class="password-toggle" data-password-toggle aria-label="Show password">
+                                <svg viewBox="0 0 24 24" aria-hidden="true" class="password-eye-icon">
+                                    <path d="M2.5 12s3.5-5 9.5-5 9.5 5 9.5 5-3.5 5-9.5 5-9.5-5-9.5-5Z"></path>
+                                    <circle cx="12" cy="12" r="2.5"></circle>
+                                </svg>
+                                <span>Show</span>
+                            </button>
+                        </div>
+                        {{ field.errors }}
+                        {% if field.help_text %}<small class="field-help">{{ field.help_text }}</small>{% endif %}
+                    </div>
+                {% endfor %}
+                <div class="password-strength" aria-live="polite">
+                    <div><span id="password-strength-bar"></span></div>
+                    <small id="password-strength-label">Password strength</small>
+                </div>
+                <div class="password-requirements" id="password-requirements">
+                    <p>Password requirements</p>
+                    <ul>
+                        <li data-rule="length"><span>✓</span> At least 8 characters</li>
+                        <li data-rule="case"><span>✓</span> Uppercase and lowercase letters</li>
+                        <li data-rule="number"><span>✓</span> At least one number</li>
+                        <li data-rule="symbol"><span>✓</span> At least one special character</li>
+                    </ul>
+                </div>
+                <div class="password-match" id="password-match" aria-live="polite"></div>
+                {% if password_form.non_field_errors %}<div class="form-errors">{{ password_form.non_field_errors }}</div>{% endif %}
+                <div class="security-form-actions">
+                    <a class="btn btn-secondary" href="{% url 'tracker:profile' %}">Cancel</a>
+                    <button type="submit" class="btn btn-primary">Save Changes</button>
+                </div>
+            </form>
+        </section>
+
+        <section class="profile-form-card security-card">
+            <p class="eyebrow">ACCOUNT ACTIVITY</p>
+            <h2>Session information</h2>
+            <dl class="profile-details">
+                <div><dt>Last login</dt><dd>{% if request.user.last_login %}{{ request.user.last_login|date:"d M Y, H:i" }}{% else %}No login recorded{% endif %}</dd></div>
+                <div><dt>Member since</dt><dd>{{ request.user.date_joined|date:"d M Y" }}</dd></div>
+                <div><dt>Account status</dt><dd>Active</dd></div>
+            </dl>
+            <div class="danger-zone">
+                <p class="eyebrow">ACCOUNT MANAGEMENT</p>
+                <h3>Delete account</h3>
+                <p>This permanently removes the account and associated financial records and uploaded files.</p>
+                <a class="btn btn-danger" href="{% url 'tracker:profile_delete' %}">Delete Account</a>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    document.querySelectorAll("[data-password-toggle]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            const input = button.parentElement.querySelector("input");
+            const show = input.type === "password";
+            input.type = show ? "text" : "password";
+            button.querySelector("span").textContent = show ? "Hide" : "Show";
+            button.setAttribute("aria-label", show ? "Hide password" : "Show password");
+            button.classList.toggle("is-visible", show);
+        });
+    });
+    const newPassword = document.querySelector('[name="new_password1"]');
+    const confirmPassword = document.querySelector('[name="new_password2"]');
+    const bar = document.getElementById("password-strength-bar");
+    const label = document.getElementById("password-strength-label");
+    const match = document.getElementById("password-match");
+    const requirements = document.getElementById("password-requirements");
+    if (!newPassword || !confirmPassword || !bar || !label) return;
+    function updatePasswordState() {
+        const value = newPassword.value;
+        let score = 0;
+        if (value.length >= 8) score++;
+        if (/[a-z]/.test(value) && /[A-Z]/.test(value)) score++;
+        if (/\d/.test(value)) score++;
+        if (/[^A-Za-z0-9]/.test(value)) score++;
+        const widths = ["0%", "25%", "50%", "75%", "100%"];
+        const labels = ["Password strength", "Weak", "Fair", "Good", "Strong"];
+        bar.style.width = widths[score];
+        bar.dataset.strength = String(score);
+        label.textContent = labels[score];
+        if (requirements) {
+            requirements.querySelector('[data-rule="length"]').classList.toggle("is-met", value.length >= 8);
+            requirements.querySelector('[data-rule="case"]').classList.toggle("is-met", /[a-z]/.test(value) && /[A-Z]/.test(value));
+            requirements.querySelector('[data-rule="number"]').classList.toggle("is-met", /\d/.test(value));
+            requirements.querySelector('[data-rule="symbol"]').classList.toggle("is-met", /[^A-Za-z0-9]/.test(value));
+        }
+        if (confirmPassword.value) {
+            const matches = value === confirmPassword.value;
+            match.textContent = matches ? "Passwords match" : "Passwords do not match";
+            match.className = "password-match " + (matches ? "is-match" : "is-mismatch");
+        } else {
+            match.textContent = "";
+            match.className = "password-match";
+        }
+    }
+    newPassword.addEventListener("input", updatePasswordState);
+    confirmPassword.addEventListener("input", updatePasswordState);
+})();
+</script>
+{% endblock %}

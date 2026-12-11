@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load money %}
+
+{% block title %}Dashboard | BudgetBee{% endblock %}
+
+{% block content %}
+
+<div class="page-heading" data-reveal>
+    <div>
+        <p class="eyebrow">YOUR MONEY, IN ONE PLACE</p>
+        <h1>
+            {% if request.user.is_authenticated %}
+                Welcome back, {{ request.user.first_name|default:request.user.username }}
+            {% else %}
+                Welcome to your dashboard
+            {% endif %}
+        </h1>
+        <p>Here's your financial overview for {% now "l, d F Y" %}.</p>
+    </div>
+
+    <div class="heading-actions">
+        <a href="{% url 'tracker:add_income' %}" class="btn btn-income">+ Add Income</a>
+        <a href="{% url 'tracker:add_expense' %}" class="btn btn-expense">+ Add Expense</a>
+    </div>
+</div>
+
+<div class="stats-grid">
+
+    <div class="stat-card balance-card" data-reveal>
+        <div class="stat-top">
+            <span>Available Balance</span>
+            <span class="stat-icon">◈</span>
+        </div>
+
+        <h2><span class="currency-mark">₹</span><span class="stat-value" data-counter="{{ balance }}">{{ balance|indian_format }}</span></h2>
+        <p>Total income minus total expenses</p>
+    </div>
+
+    <div class="stat-card income-card" data-reveal>
+        <div class="stat-top">
+            <span>Total Income</span>
+            <span class="stat-icon income-icon">↗</span>
+        </div>
+
+        <h2 class="amount-income"><span class="currency-mark">₹</span><span class="stat-value" data-counter="{{ total_income }}">{{ total_income|indian_format }}</span></h2>
+        <p>All-time income</p>
+    </div>
+
+    <div class="stat-card expense-card" data-reveal>
+        <div class="stat-top">
+            <span>Total Expenses</span>
+            <span class="stat-icon expense-icon">↙</span>
+        </div>
+
+        <h2 class="amount-expense"><span class="currency-mark">₹</span><span class="stat-value" data-counter="{{ total_expenses }}">{{ total_expenses|indian_format }}</span></h2>
+        <p>All-time expenses</p>
+    </div>
+
+</div>
+
+<div class="stats-grid monthly-grid">
+
+    <div class="stat-card" data-reveal>
+        <div class="stat-top">
+            <span>Income This Month</span>
+        </div>
+        <h2 class="amount-income"><span class="currency-mark">₹</span><span class="stat-value" data-counter="{{ monthly_income }}">{{ monthly_income|indian_format }}</span></h2>
+    </div>
+
+    <div class="stat-card" data-reveal>
+        <div class="stat-top">
+            <span>Expenses This Month</span>
+        </div>
+        <h2 class="amount-expense"><span class="currency-mark">₹</span><span class="stat-value" data-counter="{{ monthly_expenses }}">{{ monthly_expenses|indian_format }}</span></h2>
+    </div>
+
+    <div class="stat-card" data-reveal>
+        <div class="stat-top">
+            <span>Monthly Savings</span>
+        </div>
+        <h2 class="{% if monthly_savings < 0 %}amount-expense{% else %}amount-income{% endif %}">
+            <span class="currency-mark">₹</span><span class="stat-value" data-counter="{{ monthly_savings }}">{{ monthly_savings|indian_format }}</span>
+        </h2>
+        <p>{{ income_spent_percentage|floatformat:1 }}% of monthly income spent</p>
+    </div>
+
+</div>
+
+<section class="analytics-card" aria-labelledby="cashflow-heading" data-reveal>
+    <div class="analytics-heading">
+        <div>
+            <p class="eyebrow">CASH FLOW</p>
+            <h2 id="cashflow-heading">Income &amp; expenses</h2>
+            <p>Your recorded activity over the last six months.</p>
+        </div>
+        <div class="chart-legend" aria-label="Chart legend">
+            <span><i class="legend-income"></i>Income</span>
+            <span><i class="legend-expense"></i>Expenses</span>
+        </div>
+    </div>
+
+    {% if chart_has_data %}
+        <div class="monthly-chart" role="img" aria-label="Monthly income and expense comparison for the last six months">
+            {% for month in monthly_chart %}
+                <div class="chart-month">
+                    <div class="chart-bars">
+                        <span class="chart-bar income-bar"
+                              style="--bar-height: {{ month.income_height|floatformat:1 }}%"
+                              title="{{ month.label }} income: ₹{{ month.income|indian_format }}"
+                              aria-label="{{ month.label }} income: ₹{{ month.income|indian_format }}"></span>
+                        <span class="chart-bar expense-bar"
+                              style="--bar-height: {{ month.expenses_height|floatformat:1 }}%"
+                              title="{{ month.label }} expenses: ₹{{ month.expenses|indian_format }}"
+                              aria-label="{{ month.label }} expenses: ₹{{ month.expenses|indian_format }}"></span>
+                    </div>
+                    <span class="chart-month-label">{{ month.label }}</span>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="chart-empty">
+            <span aria-hidden="true">⌁</span>
+            <p>Your chart will appear here as you record income and expenses.</p>
+        </div>
+    {% endif %}
+</section>
+
+<div class="table-card" data-reveal>
+
+    <div class="table-header">
+        <h3>Recent Transactions</h3>
+        <a href="{% url 'tracker:transactions' %}" class="view-all">View all →</a>
+    </div>
+
+    {% if recent_transactions %}
+
+    <div class="table-wrapper">
+        <table class="transaction-table">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for transaction in recent_transactions %}
+                <tr>
+                    <td>{{ transaction.date|date:"d M Y" }}</td>
+                    <td>{{ transaction.description|default:"Transaction" }}</td>
+                    <td>{{ transaction.category.name }}</td>
+                    <td>
+                        {% if transaction.transaction_type == "income" %}
+                            <span class="badge badge-income">Income</span>
+                        {% else %}
+                            <span class="badge badge-expense">Expense</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if transaction.transaction_type == "income" %}
+                            <span class="amount-income">+ ₹{{ transaction.amount|floatformat:2 }}</span>
+                        {% else %}
+                            <span class="amount-expense">− ₹{{ transaction.amount|floatformat:2 }}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+
+        <div class="empty-state">
+            <h3>Welcome to BudgetBee!</h3>
+            <p>You haven't recorded any transactions yet.</p>
+            <div class="heading-actions">
+                <a href="{% url 'tracker:add_income' %}" class="btn btn-income">Add Income</a>
+                <a href="{% url 'tracker:add_expense' %}" class="btn btn-expense">Add Expense</a>
+            </div>
+        </div>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}

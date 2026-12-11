@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Cashly | BudgetBee{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/cashly.css' %}?v=2">
+{% endblock %}
+
+{% block content %}
+<div class="cashly-page">
+
+    <div class="cashly-heading">
+        <div>
+            <span class="cashly-label">BUDGETBEE SMART ASSISTANT</span>
+            <h1>Meet Cashly</h1>
+            <p>Your personal AI-powered money assistant.</p>
+        </div>
+        <span class="cashly-status">● Online</span>
+    </div>
+
+    <div class="cashly-layout">
+
+        <aside class="cashly-robot-panel">
+            <img
+                src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                alt="Cashly robot assistant"
+                class="cashly-robot"
+            >
+            <h2>Cashly</h2>
+            <p>Your Smart Money Assistant</p>
+            <div class="cashly-benefit">✦ Smart transaction entry</div>
+            <div class="cashly-benefit">✦ Spending analysis</div>
+            <div class="cashly-benefit">✦ Financial assistance</div>
+        </aside>
+
+        <section class="cashly-chat-panel">
+
+            <header class="cashly-chat-header">
+                <img
+                    class="cashly-avatar"
+                    src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                    alt=""
+                >
+                <div>
+                    <strong>Cashly</strong>
+                    <small>Your BudgetBee assistant</small>
+                </div>
+                <span class="cashly-online-dot"></span>
+            </header>
+
+            <div class="cashly-messages" id="cashlyMessages">
+
+                <div class="chat-row assistant-row">
+                    <img
+                        class="chat-avatar cashly-message-avatar"
+                        src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                        alt=""
+                    >
+                    <div class="chat-bubble">
+                        Hi! I'm Cashly. Tell me about your income
+                        or expenses, and I'll help you manage your money.
+                    </div>
+                </div>
+
+                {% for item in chat_history %}
+                <div class="chat-row
+                    {% if item.role == 'user' %}
+                        user-row
+                    {% else %}
+                        assistant-row
+                    {% endif %}">
+
+                    {% if item.role == 'assistant' %}
+                        <img
+                            class="chat-avatar cashly-message-avatar"
+                            src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                            alt=""
+                        >
+                    {% endif %}
+
+                    <div class="chat-bubble">{{ item.content }}</div>
+                </div>
+                {% endfor %}
+
+            </div>
+
+            <div class="cashly-suggestions">
+                <button type="button" data-message="I spent ₹450 on food today">
+                    Add expense
+                </button>
+                <button type="button" data-message="I received ₹15000 salary today">
+                    Add income
+                </button>
+                <button type="button" data-message="How much did I spend this month?">
+                    Monthly spending
+                </button>
+            </div>
+
+            <form id="cashlyForm" class="cashly-input">
+                {% csrf_token %}
+                <input
+                    id="cashlyInput"
+                    type="text"
+                    maxlength="1000"
+                    placeholder="Message Cashly..."
+                    autocomplete="off"
+                    required
+                >
+                <button id="cashlySend" type="submit">➤</button>
+            </form>
+
+            <p class="cashly-note">
+                Review your transaction details before confirming.
+            </p>
+
+        </section>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{% static 'js/cashly.js' %}?v=2"></script>
+{% endblock %}

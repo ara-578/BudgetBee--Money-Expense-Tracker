@@ -1,0 +1,125 @@
+
+{% extends "base.html" %}
+
+{% block title %}Savings Goals | BudgetBee{% endblock %}
+
+{% block content %}
+<section class="page-section savings-page">
+
+    <div class="savings-heading">
+        <div>
+            <p class="eyebrow">BUILD YOUR FINANCIAL FUTURE</p>
+            <h1>Savings Goals</h1>
+            <p>Set targets, track progress and celebrate your milestones.</p>
+        </div>
+
+        <a href="{% url 'tracker:add_savings_goal' %}" class="btn-primary">
+            + Create Goal
+        </a>
+    </div>
+
+    <div class="savings-summary-grid">
+        <article class="savings-summary-card">
+            <span>Total Target</span>
+            <h2>₹{{ total_target|floatformat:2 }}</h2>
+        </article>
+
+        <article class="savings-summary-card">
+            <span>Total Saved</span>
+            <h2>₹{{ total_saved|floatformat:2 }}</h2>
+        </article>
+
+        <article class="savings-summary-card">
+            <span>Remaining to Save</span>
+            <h2>₹{{ total_remaining|floatformat:2 }}</h2>
+        </article>
+
+        <article class="savings-summary-card">
+            <span>Completed Goals</span>
+            <h2>{{ completed_count }}</h2>
+        </article>
+    </div>
+
+    <div class="savings-section-title">
+        <h2>Your Goals</h2>
+        <span>{{ active_count }} active goals</span>
+    </div>
+
+    {% if goals %}
+    <div class="savings-goal-grid">
+
+        {% for goal in goals %}
+        <article class="savings-goal-card">
+
+            <div class="goal-top">
+                <div>
+                    <h3>{{ goal.title }}</h3>
+                    <p>{{ goal.description|default:"Personal savings goal" }}</p>
+                </div>
+
+                {% if goal.is_completed %}
+                    <span class="goal-status completed">Completed</span>
+                {% else %}
+                    <span class="goal-status active">In Progress</span>
+                {% endif %}
+            </div>
+
+            <div class="goal-amounts">
+                <div>
+                    <span>Saved</span>
+                    <strong>₹{{ goal.saved_amount|floatformat:2 }}</strong>
+                </div>
+                <div>
+                    <span>Target</span>
+                    <strong>₹{{ goal.target_amount|floatformat:2 }}</strong>
+                </div>
+            </div>
+
+            <div class="goal-progress-track">
+                <div class="goal-progress-fill"
+                     style="width: {{ goal.progress }}%">
+                </div>
+            </div>
+
+            <div class="goal-progress-info">
+                <strong>{{ goal.progress|floatformat:1 }}%</strong>
+                <span>
+                    {% if goal.is_completed %}
+                        Goal achieved!
+                    {% else %}
+                        ₹{{ goal.remaining_amount|floatformat:2 }} left
+                    {% endif %}
+                </span>
+            </div>
+
+            {% if goal.target_date %}
+                <p class="goal-date">
+                    Target date: {{ goal.target_date|date:"d M Y" }}
+                </p>
+            {% endif %}
+
+            <div class="goal-actions">
+                <a href="{% url 'tracker:edit_savings_goal' goal.pk %}">
+                    Edit
+                </a>
+                <a href="{% url 'tracker:delete_savings_goal' goal.pk %}">
+                    Delete
+                </a>
+            </div>
+
+        </article>
+        {% endfor %}
+
+    </div>
+    {% else %}
+        <div class="savings-empty">
+            <h3>Start your first savings goal</h3>
+            <p>Create a target and track your savings journey.</p>
+            <a href="{% url 'tracker:add_savings_goal' %}" class="btn-primary">
+                Create Your First Goal
+            </a>
+        </div>
+    {% endif %}
+
+</section>
+{% endblock %}

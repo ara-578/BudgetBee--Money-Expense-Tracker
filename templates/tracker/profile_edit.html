@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}?v=1">
+{% endblock %}
+
+{% block title %}Edit Profile | BudgetBee{% endblock %}
+
+{% block content %}
+<div class="profile-page" data-reveal>
+    <div class="profile-section-heading">
+        <div><p class="eyebrow">PROFILE SETTINGS</p><h1>Edit Profile</h1></div>
+        <a class="btn btn-secondary" href="{% url 'tracker:profile' %}">Cancel</a>
+    </div>
+    <nav class="profile-tabs" aria-label="Profile sections">
+        <a href="{% url 'tracker:profile' %}">Overview</a>
+        <a class="active" href="{% url 'tracker:profile_edit' %}">Edit Profile</a>
+        <a href="{% url 'tracker:profile_preferences' %}">Preferences</a>
+        <a href="{% url 'tracker:profile_security' %}">Security</a>
+    </nav>
+
+    <form class="profile-form-card" method="post" enctype="multipart/form-data" id="profile-edit-form">
+        {% csrf_token %}
+        {% if user_form.errors or profile_form.errors %}
+            <div class="form-errors" role="alert">Please correct the highlighted fields below.</div>
+        {% endif %}
+        <div class="profile-edit-layout">
+            <section class="profile-photo-editor">
+                <p class="eyebrow">PROFILE PHOTO</p>
+                <div class="profile-photo-frame profile-photo-frame-editor">
+                    {% if budgetbee_avatar_url %}
+                        <img id="profile-photo-preview" src="{{ budgetbee_avatar_url }}" alt="Current profile photo">
+                    {% else %}
+                        <span id="profile-photo-preview" class="profile-default-avatar" aria-label="Default profile avatar">{{ request.user.first_name|default:request.user.username|first|upper }}</span>
+                    {% endif %}
+                </div>
+                <div class="form-group">
+                    <label for="{{ profile_form.avatar.id_for_label }}">Choose photo</label>
+                    {{ profile_form.avatar }}
+                    {{ profile_form.avatar.errors }}
+                </div>
+                {% if budgetbee_avatar_url %}
+                    <button type="submit"
+                            class="profile-remove-photo"
+                            formaction="{% url 'tracker:profile_avatar_remove' %}"
+                            formmethod="post"
+                            onclick="return confirm('Remove your profile photo?');">
+                        Remove photo
+                    </button>
+                {% endif %}
+            </section>
+
+            <section class="profile-form-fields">
+                <p class="eyebrow">PERSONAL INFORMATION</p>
+                <div class="profile-form-grid">
+                    {% for field in user_form %}
+                        <div class="form-group">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {{ field.errors }}
+                        </div>
+                    {% endfor %}
+                    {% for field in profile_form %}
+                        {% if field.name != "avatar" %}
+                        <div class="form-group">
+                            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                            {{ field }}
+                            {{ field.errors }}
+                        </div>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
+        <div class="profile-form-actions">
+            <a class="btn btn-secondary" href="{% url 'tracker:profile' %}">Cancel</a>
+            <button class="btn btn-primary" type="submit">Save Changes</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+    const form = document.getElementById("profile-edit-form");
+    const avatar = document.querySelector('[name="avatar"]');
+    const preview = document.getElementById("profile-photo-preview");
+    let isDirty = false;
+    if (form) form.addEventListener("input", () => { isDirty = true; });
+    window.addEventListener("beforeunload", function (event) {
+        if (!isDirty) return;
+        event.preventDefault();
+        event.returnValue = "";
+    });
+    if (avatar && preview) {
+        avatar.addEventListener("change", function () {
+            const file = avatar.files && avatar.files[0];
+            if (!file) return;
+            if (!file.type.startsWith("image/")) return;
+            const reader = new FileReader();
+            reader.onload = function () {
+                if (preview.tagName !== "IMG") {
+                    const image = document.createElement("img");
+                    image.id = "profile-photo-preview";
+                    image.alt = "Selected profile photo";
+                    preview.replaceWith(image);
+                }
+                document.getElementById("profile-photo-preview").src = reader.result;
+            };
+            reader.readAsDataURL(file);
+            isDirty = true;
+        });
+    }
+    if (form) form.addEventListener("submit", () => { isDirty = false; });
+})();
+</script>
+{% endblock %}

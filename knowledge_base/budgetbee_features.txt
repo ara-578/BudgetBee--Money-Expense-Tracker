@@ -1,0 +1,12 @@
+## BudgetBee Application Features
+
+BudgetBee is a personal finance management web application built with Django and SQLite. It helps authenticated users record income and expenses, organize transactions by category and payment method, set monthly overall or category budgets, track savings goals, and manage recurring income or expenses.
+
+Key BudgetBee modules:
+- Dashboard: Displays total recorded income, total expenses, net balance (income minus expenses), recent transactions, budget alerts, and quick navigation.
+- Transactions: Supports adding income and expenses with amount, category, date, payment method (Cash, UPI, Card, Bank Transfer, Other), description, notes, and optional receipt attachment. Transactions can be filtered, edited, and deleted.
+- Budgets: Monthly overall budgets or category-specific expense budgets with 80%, 90%, and 100% usage alerts.
+- Savings Goals: Target amount, saved amount, target date, and progress percentage tracking.
+- Recurring Expenses & Income: Daily, weekly, monthly, or yearly schedules that automatically generate due transactions without duplicates.
+- Analytics: Visualizes income vs. expenses, category breakdown, monthly trends, and spending insights.
+- Cashly Assistant: A local personal finance assistant that answers questions from your SQLite database, manages transactions with explicit confirmation, and retrieves local finance knowledge using ChromaDB.

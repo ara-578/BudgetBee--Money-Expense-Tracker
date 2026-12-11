@@ -1,0 +1,98 @@
+{% extends "base_public.html" %}
+{% load static %}
+
+{% block body_class %}auth-site{% endblock %}
+
+{% block title %}Sign in | BudgetBee{% endblock %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/auth.css' %}?v=2">
+{% endblock %}
+
+{% block content %}
+<main class="auth-page">
+    <section class="auth-card" aria-labelledby="login-title">
+        <div class="auth-brand" aria-label="BudgetBee">
+            <img src="{% static 'images/budgetbee.svg' %}?v=6" alt="" class="auth-brand-mark">
+            <div class="auth-brand-copy">
+                <strong>BudgetBee</strong>
+                <small>MONEY, MADE CLEAR</small>
+            </div>
+        </div>
+
+        <div class="auth-heading">
+            <p class="auth-eyebrow">YOUR PRIVATE FINANCIAL SPACE</p>
+            <h1 id="login-title">Welcome Back</h1>
+            <p class="auth-description">Sign in to view your BudgetBee records and chat with Cashly.</p>
+        </div>
+
+        {% if form.non_field_errors %}
+        <div class="auth-error" role="alert" aria-live="assertive">
+            {{ form.non_field_errors|join:" " }}
+        </div>
+        {% elif form.errors %}
+        <div class="auth-error" role="alert" aria-live="assertive">
+            Please check the username and password and try again.
+        </div>
+        {% endif %}
+
+        <form method="post" action="{% url 'login' %}" novalidate>
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+
+            <div class="auth-field">
+                <label for="{{ form.username.id_for_label }}">Username</label>
+                {{ form.username.as_widget }}
+                {% if form.username.errors %}
+                <p class="auth-field-error" id="username-error">
+                    {% for error in form.username.errors %}{{ error }}{% endfor %}
+                </p>
+                {% endif %}
+            </div>
+
+            <div class="auth-field">
+                <label for="{{ form.password.id_for_label }}">Password</label>
+                <div class="auth-password-wrap">
+                    {{ form.password.as_widget }}
+                    <button class="auth-password-toggle" type="button" data-password-toggle
+                            aria-controls="{{ form.password.id_for_label }}"
+                            aria-label="Show password"
+                            aria-pressed="false">
+                        Show
+                    </button>
+                </div>
+                {% if form.password.errors %}
+                <p class="auth-field-error" id="password-error">
+                    {% for error in form.password.errors %}{{ error }}{% endfor %}
+                </p>
+                {% endif %}
+            </div>
+
+            <button class="auth-submit" type="submit">
+                <span>Sign in securely</span>
+                <span aria-hidden="true">→</span>
+            </button>
+        </form>
+        <p class="auth-switch">
+            New to BudgetBee?
+            <a href="{% url 'tracker:register' %}">Create an account</a>
+        </p>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.querySelectorAll("[data-password-toggle]").forEach(function (button) {
+        button.addEventListener("click", function () {
+            var input = document.getElementById(button.getAttribute("aria-controls"));
+            if (!input) return;
+            var shouldShow = input.type === "password";
+            input.type = shouldShow ? "text" : "password";
+            button.textContent = shouldShow ? "Hide" : "Show";
+            button.setAttribute("aria-label", shouldShow ? "Hide password" : "Show password");
+            button.setAttribute("aria-pressed", shouldShow ? "true" : "false");
+        });
+    });
+</script>
+{% endblock %}

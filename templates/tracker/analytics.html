@@ -1,0 +1,292 @@
+{% extends "base.html" %}
+{% load money static %}
+
+{% block title %}Financial Analytics | BudgetBee{% endblock %}
+
+{% block content %}
+<div class="analytics-page">
+    <header class="page-heading analytics-page-heading">
+        <div>
+            <p class="eyebrow">FINANCIAL INSIGHTS</p>
+            <h1>Financial Analytics</h1>
+            <p>Understand your financial performance and spending patterns.</p>
+        </div>
+
+        <form class="analytics-year-form" method="get" action="{% url 'tracker:analytics' %}">
+            <label for="analytics-year">Year</label>
+            <div class="analytics-year-controls">
+                <select id="analytics-year" name="year">
+                    {% for year in available_years %}
+                        <option value="{{ year }}"{% if year == selected_year %} selected{% endif %}>
+                            {{ year }}
+                        </option>
+                    {% endfor %}
+                </select>
+                <button class="btn btn-income" type="submit">View year</button>
+            </div>
+            <span class="analytics-year-indicator">Viewing {{ selected_year }}</span>
+        </form>
+    </header>
+
+    <section class="analytics-summary-grid" aria-label="Annual financial summary">
+        <article class="analytics-summary-card analytics-income-card">
+            <div class="analytics-card-label"><span>Total Income</span><span aria-hidden="true">↗</span></div>
+            <p class="analytics-card-value">₹{{ total_income|indian_format }}</p>
+            <small>Recorded during {{ selected_year }}</small>
+        </article>
+
+        <article class="analytics-summary-card analytics-expense-card">
+            <div class="analytics-card-label"><span>Total Expenses</span><span aria-hidden="true">↙</span></div>
+            <p class="analytics-card-value">₹{{ total_expenses|indian_format }}</p>
+            <small>Recorded during {{ selected_year }}</small>
+        </article>
+
+        <article class="analytics-summary-card{% if net_savings < 0 %} analytics-negative{% else %} analytics-positive{% endif %}">
+            <div class="analytics-card-label"><span>Net Savings</span><span aria-hidden="true">◈</span></div>
+            <p class="analytics-card-value">
+                {% if net_savings < 0 %}−₹{{ absolute_net_savings|indian_format }}{% else %}₹{{ net_savings|indian_format }}{% endif %}
+            </p>
+            <small>Income minus expenses</small>
+        </article>
+
+        <article class="analytics-summary-card">
+            <div class="analytics-card-label"><span>Savings Rate</span><span aria-hidden="true">%</span></div>
+            <p class="analytics-card-value">
+                {% if has_savings_rate %}{{ savings_rate|floatformat:2 }}%{% else %}—{% endif %}
+            </p>
+            <small>{% if has_savings_rate %}Of recorded income{% else %}No recorded income to calculate{% endif %}</small>
+        </article>
+
+        <article class="analytics-summary-card">
+            <div class="analytics-card-label"><span>Average Monthly Income</span><span aria-hidden="true">↗</span></div>
+            <p class="analytics-card-value">₹{{ average_monthly_income|indian_format }}</p>
+            <small>Annual total divided by 12</small>
+        </article>
+
+        <article class="analytics-summary-card">
+            <div class="analytics-card-label"><span>Average Monthly Expenses</span><span aria-hidden="true">↙</span></div>
+            <p class="analytics-card-value">₹{{ average_monthly_expenses|indian_format }}</p>
+            <small>Annual total divided by 12</small>
+        </article>
+    </section>
+
+    {% if not has_year_data %}
+        <section class="analytics-empty-state" aria-labelledby="analytics-empty-heading">
+            <span class="analytics-empty-icon" aria-hidden="true">◷</span>
+            <h2 id="analytics-empty-heading">No transactions for {{ selected_year }}</h2>
+            <p>Add income or expenses to see your real financial trends here.</p>
+            <div class="analytics-empty-actions">
+                <a class="btn btn-income" href="{% url 'tracker:add_income' %}">Add income</a>
+                <a class="btn btn-expense" href="{% url 'tracker:add_expense' %}">Add expense</a>
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="analytics-feature-grid" aria-label="Key financial findings">
+        <article class="analytics-panel highest-category-panel">
+            <div class="analytics-panel-heading">
+                <div>
+                    <p class="eyebrow">SPENDING SNAPSHOT</p>
+                    <h2>Highest spending category</h2>
+                </div>
+                <span class="analytics-panel-icon" aria-hidden="true">⌁</span>
+            </div>
+            {% if highest_category %}
+                <p class="highest-category-name">{{ highest_category.name }}</p>
+                <p class="highest-category-total">₹{{ highest_category.total|indian_format }}</p>
+                <div class="highest-category-meta">
+                    <span>{{ highest_category.percentage|floatformat:2 }}% of yearly expenses</span>
+                    <span>{{ highest_category.transaction_count }} transaction{{ highest_category.transaction_count|pluralize }}</span>
+                </div>
+            {% else %}
+                <div class="analytics-inline-empty">
+                    <strong>No expense category data</strong>
+                    <span>Recorded expenses will appear here.</span>
+                </div>
+            {% endif %}
+        </article>
+
+        <section class="analytics-panel insights-panel" aria-labelledby="insights-heading">
+            <div class="analytics-panel-heading">
+                <div>
+                    <p class="eyebrow">BASED ON YOUR RECORDS</p>
+                    <h2 id="insights-heading">Financial insights</h2>
+                </div>
+                <span class="analytics-panel-icon" aria-hidden="true">✳</span>
+            </div>
+            <div class="analytics-insight-list">
+                {% for insight in insights %}
+                    <article class="analytics-insight analytics-insight-{{ insight.kind }}">
+                        <div>
+                            <h3>{{ insight.title }}</h3>
+                            <p>{{ insight.detail }}</p>
+                            {% if insight.has_comparison %}
+                                <p class="analytics-insight-comparison">
+                                    This period: ₹{{ insight.amount|indian_format }}
+                                    <span aria-hidden="true">·</span>
+                                    Comparable period: ₹{{ insight.comparison_amount|indian_format }}
+                                </p>
+                            {% elif insight.has_amount %}
+                                <p class="analytics-insight-amount">₹{{ insight.amount|indian_format }}</p>
+                            {% endif %}
+                            {% if insight.has_percentage %}
+                                <p class="analytics-insight-amount">{{ insight.percentage|floatformat:2 }}%</p>
+                            {% endif %}
+                        </div>
+                    </article>
+                {% endfor %}
+            </div>
+        </section>
+    </section>
+
+    <section class="analytics-chart-grid" aria-label="Financial charts">
+        <article class="analytics-panel analytics-chart-panel analytics-chart-wide">
+            <div class="analytics-panel-heading">
+                <div>
+                    <p class="eyebrow">YEARLY CASH FLOW</p>
+                    <h2>Monthly Income vs Expenses</h2>
+                    <p>Compare recorded income and expenses across all 12 months.</p>
+                </div>
+            </div>
+            {% if has_year_data %}
+                <div class="analytics-canvas-wrap analytics-monthly-canvas">
+                    <canvas data-analytics-chart="monthly" role="img"
+                            aria-label="Grouped bar chart comparing monthly income and expenses"></canvas>
+                </div>
+            {% else %}
+                <div class="analytics-chart-empty">Monthly comparisons will appear when you record transactions.</div>
+            {% endif %}
+        </article>
+
+        <article class="analytics-panel analytics-chart-panel analytics-chart-wide">
+            <div class="analytics-panel-heading">
+                <div>
+                    <p class="eyebrow">DAILY ACTIVITY</p>
+                    <h2>Daily Expenses</h2>
+                    <p>Daily totals for {{ selected_year }}; days without expenses are shown as zero.</p>
+                </div>
+            </div>
+            {% if has_expense_data %}
+                <div class="analytics-canvas-wrap analytics-daily-canvas">
+                    <canvas data-analytics-chart="daily" role="img"
+                            aria-label="Daily expense totals across the selected year"></canvas>
+                </div>
+            {% else %}
+                <div class="analytics-chart-empty">Daily expense activity will appear when you record expenses.</div>
+            {% endif %}
+        </article>
+    </section>
+
+    <section class="analytics-category-grid" aria-label="Expense categories">
+        <article class="analytics-panel analytics-chart-panel">
+            <div class="analytics-panel-heading">
+                <div>
+                    <p class="eyebrow">WHERE IT GOES</p>
+                    <h2>Expense distribution</h2>
+                    <p>Recorded expenses by category.</p>
+                </div>
+            </div>
+            {% if has_expense_data %}
+                <div class="analytics-canvas-wrap analytics-doughnut-canvas">
+                    <canvas data-analytics-chart="categories" role="img"
+                            aria-label="Doughnut chart showing expense totals by category"></canvas>
+                </div>
+            {% else %}
+                <div class="analytics-chart-empty">Category distribution will appear when you record expenses.</div>
+            {% endif %}
+        </article>
+
+        <article class="analytics-panel category-breakdown-panel">
+            <div class="analytics-panel-heading">
+                <div>
+                    <p class="eyebrow">CATEGORY DETAIL</p>
+                    <h2>Expense breakdown</h2>
+                </div>
+            </div>
+            {% if category_breakdown %}
+                <div class="analytics-category-list">
+                    {% for category in category_breakdown %}
+                        <article class="analytics-category-row">
+                            <div class="analytics-category-heading">
+                                <strong>{{ category.name }}</strong>
+                                <span>₹{{ category.total|indian_format }}</span>
+                            </div>
+                            <div class="analytics-category-progress"
+                                 role="progressbar"
+                                 aria-label="{{ category.name }} share of expenses"
+                                 aria-valuemin="0"
+                                 aria-valuemax="100"
+                                 aria-valuenow="{{ category.percentage|floatformat:2 }}">
+                                <span style="width: {{ category.percentage }}%"></span>
+                            </div>
+                            <div class="analytics-category-meta">
+                                <span>{{ category.percentage|floatformat:2 }}% of yearly expenses</span>
+                                <span>{{ category.transaction_count }} transaction{{ category.transaction_count|pluralize }}</span>
+                            </div>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="analytics-inline-empty">
+                    <strong>No expense categories yet</strong>
+                    <span>Category totals will appear after you add expenses.</span>
+                </div>
+            {% endif %}
+        </article>
+    </section>
+
+    <section class="analytics-panel analytics-monthly-table-panel" aria-labelledby="monthly-table-heading">
+        <div class="analytics-panel-heading">
+            <div>
+                <p class="eyebrow">MONTH BY MONTH</p>
+                <h2 id="monthly-table-heading">Monthly financial summary</h2>
+            </div>
+        </div>
+        <div class="table-wrapper analytics-table-wrapper">
+            <table class="transaction-table analytics-monthly-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Month</th>
+                        <th scope="col">Income</th>
+                        <th scope="col">Expenses</th>
+                        <th scope="col">Net Savings</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for month in monthly_summary %}
+                        <tr>
+                            <th scope="row">{{ month.label }}</th>
+                            <td>₹{{ month.income|indian_format }}</td>
+                            <td>₹{{ month.expenses|indian_format }}</td>
+                            <td class="{% if month.net_savings < 0 %}analytics-value-negative{% else %}analytics-value-positive{% endif %}">
+                                {% if month.net_savings < 0 %}−₹{{ month.absolute_net_savings|indian_format }}{% else %}₹{{ month.net_savings|indian_format }}{% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row">Total</th>
+                        <td>₹{{ total_income|indian_format }}</td>
+                        <td>₹{{ total_expenses|indian_format }}</td>
+                        <td class="{% if net_savings < 0 %}analytics-value-negative{% else %}analytics-value-positive{% endif %}">
+                            {% if net_savings < 0 %}−₹{{ absolute_net_savings|indian_format }}{% else %}₹{{ net_savings|indian_format }}{% endif %}
+                        </td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
+
+    <p class="analytics-chart-note">Interactive charts use Chart.js and require an internet connection.</p>
+    <p id="analytics-chart-error" class="analytics-chart-error" role="alert" hidden>
+        Charts could not be loaded. Check your internet connection and reload this page.
+    </p>
+</div>
+{{ chart_data|json_script:"analytics-data" }}
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.min.js" defer></script>
+<script src="{% static 'js/analytics.js' %}?v=1" defer></script>
+{% endblock %}

@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load static money %}
+
+{% block extra_head %}
+<link rel="stylesheet" href="{% static 'css/profile.css' %}?v=1">
+{% endblock %}
+
+{% block title %}My Profile | BudgetBee{% endblock %}
+
+{% block content %}
+<div class="profile-page" data-reveal>
+    <div class="profile-hero">
+        <div class="profile-identity">
+            <div class="profile-photo-frame">
+                {% if budgetbee_avatar_url %}
+                    <img src="{{ budgetbee_avatar_url }}" alt="{{ request.user.get_full_name|default:request.user.username }}">
+                {% else %}
+                    <span class="profile-default-avatar" aria-label="Default profile avatar">
+                        {{ request.user.first_name|default:request.user.username|first|upper }}
+                    </span>
+                {% endif %}
+            </div>
+            <div>
+                <p class="eyebrow">PERSONAL ACCOUNT</p>
+                <h1>{{ request.user.get_full_name|default:request.user.username }}</h1>
+                <p>@{{ request.user.username }}</p>
+                {% if request.user.email %}<p>{{ request.user.email }}</p>{% endif %}
+            </div>
+        </div>
+        <div class="profile-actions">
+            <a class="btn btn-primary" href="{% url 'tracker:profile_edit' %}">Edit Profile</a>
+            <a class="btn btn-secondary" href="{% url 'tracker:profile_security' %}">Security</a>
+        </div>
+    </div>
+
+    <nav class="profile-tabs" aria-label="Profile sections">
+        <a class="active" href="{% url 'tracker:profile' %}">Overview</a>
+        <a href="{% url 'tracker:profile_edit' %}">Edit Profile</a>
+        <a href="{% url 'tracker:profile_preferences' %}">Preferences</a>
+        <a href="{% url 'tracker:profile_security' %}">Security</a>
+    </nav>
+
+    <div class="profile-layout">
+        <section class="profile-card profile-details-card">
+            <div class="profile-card-heading">
+                <div>
+                    <p class="eyebrow">ACCOUNT DETAILS</p>
+                    <h2>About you</h2>
+                </div>
+                <span class="account-status"><i></i> Active</span>
+            </div>
+            <dl class="profile-details">
+                <div><dt>Full name</dt><dd>{{ request.user.get_full_name|default:"Not provided" }}</dd></div>
+                <div><dt>Username</dt><dd>{{ request.user.username }}</dd></div>
+                <div><dt>Email</dt><dd>{{ request.user.email|default:"Not provided" }}</dd></div>
+                <div><dt>Phone</dt><dd>{{ profile.phone|default:"Not provided" }}</dd></div>
+                <div><dt>Date of birth</dt><dd>{% if profile.date_of_birth %}{{ profile.date_of_birth|date:profile.date_format }}{% else %}Not provided{% endif %}</dd></div>
+                <div><dt>Gender</dt><dd>{{ profile.get_gender_display|default:"Not provided" }}</dd></div>
+                <div><dt>Location</dt><dd>{{ profile.location|default:"Not provided" }}</dd></div>
+                <div><dt>Member since</dt><dd>{{ request.user.date_joined|date:profile.date_format }}</dd></div>
+            </dl>
+            {% if profile.bio %}
+                <div class="profile-bio"><span>Bio</span><p>{{ profile.bio }}</p></div>
+            {% endif %}
+        </section>
+
+        <section class="profile-summary">
+            <div class="profile-card profile-summary-heading">
+                <p class="eyebrow">FINANCIAL SUMMARY</p>
+                <h2>Your money at a glance</h2>
+            </div>
+            <div class="profile-stat-grid">
+                <article class="profile-stat income"><span>Total income</span><strong>{{ profile_income_display }}</strong></article>
+                <article class="profile-stat expense"><span>Total expenses</span><strong>{{ profile_expenses_display }}</strong></article>
+                <article class="profile-stat balance"><span>Current balance</span><strong>{{ profile_balance_display }}</strong></article>
+                <article class="profile-stat"><span>Active budgets</span><strong>{{ active_budgets }}</strong></article>
+                <article class="profile-stat"><span>Active savings goals</span><strong>{{ active_goals }}</strong></article>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

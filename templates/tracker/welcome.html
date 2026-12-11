@@ -1,0 +1,226 @@
+{% extends "base_public.html" %}
+{% load money static %}
+
+{% block title %}BudgetBee | Know your money. Own your future.{% endblock %}
+
+{% block content %}
+<main id="top">
+    <section class="landing-hero premium-hero">
+        <div class="hero-background" aria-hidden="true">
+            <img src="{% static 'images/budgetbee-workspace.jpg' %}" alt="Real finance workspace with a laptop dashboard" fetchpriority="high">
+        </div>
+        <div class="hero-ambient" aria-hidden="true"></div>
+
+        <div class="premium-hero-inner">
+            <div class="premium-hero-copy">
+                <p class="eyebrow">A CLEARER WAY TO MANAGE MONEY</p>
+                <h1>Know Your Money.<br><span>Own Your Future.</span></h1>
+                <p class="hero-description">
+                    Take control of your finances with intelligent expense tracking,
+                    smarter budgeting and personalized spending insights. Understand
+                    where your money goes, make better financial decisions and build
+                    a stronger financial future with BudgetBee.
+                </p>
+                <div class="hero-actions">
+                    <a class="button button-primary" href="{% url 'tracker:home' %}">
+                        Get Started <span aria-hidden="true">→</span>
+                    </a>
+                    <a class="button button-quiet" href="#features">Explore Features</a>
+                </div>
+                <div class="hero-proof">
+                    <span class="proof-icon" aria-hidden="true">✓</span>
+                    <span>Your recorded finances, always at the center</span>
+                </div>
+            </div>
+
+            <div class="hero-coin-stage" data-coin-stage
+                 role="img" aria-label="A gold BudgetBee coin">
+                <canvas class="premium-3d-background" data-premium-3d
+                        aria-hidden="true"></canvas>
+                <img class="hero-coin-fallback"
+                     src="{% static 'images/budgetbee-coin-hero.jpg' %}"
+                     alt="" fetchpriority="high">
+                <span class="hero-coin-shadow" aria-hidden="true"></span>
+            </div>
+        </div>
+
+        <a class="hero-scroll" href="#features">A MORE THOUGHTFUL MONEY ROUTINE <span aria-hidden="true">↓</span></a>
+    </section>
+
+    <section class="landing-intro" id="features" data-reveal>
+        <p class="eyebrow">MONEY MANAGEMENT, WITHOUT THE NOISE</p>
+        <h2>Feel more at ease with<br>your <span>everyday finances.</span></h2>
+        <p>Simple, useful tools to help you see where you are and decide what comes next.</p>
+    </section>
+
+    <section class="landing-feature-grid" aria-label="BudgetBee features">
+        <article class="landing-feature-card" data-reveal>
+            <span class="landing-feature-icon feature-icon-green" data-lucide="layout-dashboard" aria-hidden="true">↗</span>
+            <p class="feature-index">01 / YOUR OVERVIEW</p>
+            <h3>See the whole picture</h3>
+            <p>Bring your available balance, income, expenses, and recent transactions together.</p>
+            <a href="{% url 'tracker:home' %}">Open dashboard <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="landing-feature-card" data-reveal>
+            <span class="landing-feature-icon feature-icon-gold" data-lucide="target" aria-hidden="true">◷</span>
+            <p class="feature-index">02 / SPENDING PLANS</p>
+            <h3>Keep your goals in view</h3>
+            <p>Set monthly budgets and savings goals, then follow your progress as it grows.</p>
+            <a href="{% url 'tracker:budgets' %}">Explore budgets <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="landing-feature-card" data-reveal>
+            <span class="landing-feature-icon feature-icon-blue" data-lucide="chart-pie" aria-hidden="true">⌁</span>
+            <p class="feature-index">03 / YOUR ACTIVITY</p>
+            <h3>Notice what is changing</h3>
+            <p>Review cash flow, compare spending, and find useful patterns in your records.</p>
+            <a href="{% url 'tracker:analytics' %}">View analytics <span aria-hidden="true">→</span></a>
+        </article>
+    </section>
+
+    <section class="landing-showcase" id="how-it-works">
+        <div class="showcase-copy" data-reveal>
+            <p class="eyebrow">A CLEARER VIEW, DAY BY DAY</p>
+            <h2>Your finances,<br><span>thoughtfully organized.</span></h2>
+            <p>
+                Add income and expenses as they happen. BudgetBee keeps your activity
+                together, so it is easier to stay informed and keep moving forward.
+            </p>
+            <ul class="showcase-list">
+                <li><span aria-hidden="true">✓</span> Record income and everyday expenses</li>
+                <li><span aria-hidden="true">✓</span> Search and filter your transaction history</li>
+                <li><span aria-hidden="true">✓</span> Track category budgets and savings goals</li>
+            </ul>
+            <a class="button button-primary" href="{% url 'tracker:transactions' %}">
+                Browse transactions <span aria-hidden="true">→</span>
+            </a>
+        </div>
+
+        <div class="showcase-visual" data-reveal>
+            <div class="showcase-image-wrap">
+                <img src="{% static 'images/budgetbee-hero.jpg' %}"
+                     alt="Hands reviewing financial paperwork and a phone calculator" loading="lazy">
+            </div>
+            <div class="showcase-note showcase-note-top">
+                <span class="showcase-note-icon">↗</span>
+                <span><small>YOUR MONEY</small><strong>All in one place</strong></span>
+            </div>
+            <div class="showcase-note showcase-note-bottom">
+                <span class="showcase-note-icon showcase-note-gold">✦</span>
+                <span><small>YOUR NEXT STEP</small><strong>Clear, not complicated</strong></span>
+            </div>
+        </div>
+    </section>
+
+    <section class="monthly-glance" aria-labelledby="monthly-glance-heading" data-reveal>
+        <div class="glance-coin-field" aria-hidden="true">
+            <span class="glance-coin glance-coin-one">₹</span>
+            <span class="glance-coin glance-coin-two">₹</span>
+            <span class="glance-coin glance-coin-three"></span>
+            <span class="glance-coin glance-coin-four"></span>
+            <span class="glance-coin glance-coin-five"></span>
+        </div>
+        <div class="monthly-glance-heading">
+            <div>
+                <p class="eyebrow">THIS MONTH AT A GLANCE</p>
+                <h2 id="monthly-glance-heading">{{ current_month_label }}</h2>
+            </div>
+            <span class="monthly-glance-status">
+                {% if monthly_income or monthly_expenses %}Based on your records{% else %}Ready for your first entry{% endif %}
+            </span>
+        </div>
+
+        <div class="monthly-glance-grid">
+            <article class="monthly-glance-card">
+                <span class="monthly-glance-icon" aria-hidden="true">↗</span>
+                <p>Monthly Income</p>
+                <strong>₹{{ monthly_income|indian_format }}</strong>
+            </article>
+            <article class="monthly-glance-card">
+                <span class="monthly-glance-icon expense" aria-hidden="true">↙</span>
+                <p>Monthly Expenses</p>
+                <strong>₹{{ monthly_expenses|indian_format }}</strong>
+            </article>
+            <article class="monthly-glance-card">
+                <span class="monthly-glance-icon balance" aria-hidden="true">◈</span>
+                <p>Remaining Balance</p>
+                <strong>₹{{ monthly_savings|indian_format }}</strong>
+            </article>
+            <article class="monthly-glance-card">
+                <span class="monthly-glance-icon savings" aria-hidden="true">◎</span>
+                <p>Monthly Savings</p>
+                <strong>₹{{ monthly_savings|indian_format }}</strong>
+            </article>
+        </div>
+
+        <div class="monthly-glance-insights">
+            {% if monthly_budget %}
+                <div>
+                    <span>Monthly budget usage</span>
+                    <strong>{{ budget_progress|floatformat:0 }}%</strong>
+                </div>
+                <div class="monthly-budget-track" role="progressbar"
+                     aria-valuemin="0" aria-valuemax="100"
+                     aria-valuenow="{{ budget_progress|floatformat:0 }}">
+                    <span style="width: {{ budget_progress|floatformat:1 }}%"></span>
+                </div>
+            {% endif %}
+            <div class="monthly-comparison">
+                <span>{{ income_spent_percentage|floatformat:1 }}% of monthly income spent</span>
+                {% if expense_change_percentage != None %}
+                    <span>
+                        Expenses
+                        {% if expense_change_percentage > 0 %}up{% elif expense_change_percentage < 0 %}down{% else %}unchanged{% endif %}
+                        {{ expense_change_percentage|floatformat:1 }}% vs last month
+                    </span>
+                {% else %}
+                    <span>No previous-month expense comparison yet</span>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <section class="landing-tools" aria-labelledby="tools-heading">
+        <div class="landing-tools-heading" data-reveal>
+            <div>
+                <p class="eyebrow">MADE FOR REAL-LIFE MONEY</p>
+                <h2 id="tools-heading">Everything you need.<br><span>Nothing you don't.</span></h2>
+            </div>
+            <p>Practical tools that make it easier to build a steady, confident routine.</p>
+        </div>
+
+        <div class="landing-tools-grid">
+            <a class="landing-tool-card" href="{% url 'tracker:add_income' %}" data-reveal>
+                <span data-lucide="trending-up" aria-hidden="true">＋</span><strong>Income tracking</strong><small>Keep earnings easy to review.</small>
+            </a>
+            <a class="landing-tool-card" href="{% url 'tracker:add_expense' %}" data-reveal>
+                <span data-lucide="trending-down" aria-hidden="true">−</span><strong>Expense tracking</strong><small>Capture day-to-day spending.</small>
+            </a>
+            <a class="landing-tool-card" href="{% url 'tracker:savings_goals' %}" data-reveal>
+                <span data-lucide="piggy-bank" aria-hidden="true">◎</span><strong>Savings goals</strong><small>See your progress take shape.</small>
+            </a>
+            <a class="landing-tool-card" href="{% url 'tracker:expense_suggestions' %}" data-reveal>
+                <span data-lucide="sparkles" aria-hidden="true">✧</span><strong>Spending insights</strong><small>Reflect on your monthly patterns.</small>
+            </a>
+        </div>
+    </section>
+
+    <section class="landing-closing" data-reveal>
+        <div class="closing-coin-mark" aria-hidden="true">
+            <img src="{% static 'images/budgetbee.svg' %}?v=6" alt="">
+        </div>
+        <p class="eyebrow">A LITTLE MORE CLARITY GOES A LONG WAY</p>
+        <h2>Make your next money move<br><span>with confidence.</span></h2>
+        <p>Start with what matters today. Build better habits one step at a time.</p>
+        <a class="button button-primary" href="{% url 'tracker:home' %}">
+            Go to your dashboard <span aria-hidden="true">→</span>
+        </a>
+    </section>
+</main>
+{% endblock %}
+
+{% block extra_scripts %}
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js" defer></script>
+    <script src="{% static 'js/premium-3d.js' %}?v=10" defer></script>
+    <script src="{% static 'js/landing-effects.js' %}?v=5" defer></script>
+{% endblock %}

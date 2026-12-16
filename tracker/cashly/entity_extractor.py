@@ -9,9 +9,9 @@ from django.utils import timezone
 
 _ISO_DATE = re.compile(r"\b20\d{2}-\d{2}-\d{2}\b")
 _AMOUNT_PATTERNS = (
-    re.compile(r"(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d.])", re.I),
-    re.compile(r"([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d.])\s*(?:rupees|rs\.?)\b", re.I),
-    re.compile(r"\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d.])"),
+    re.compile(r"(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d])", re.I),
+    re.compile(r"([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d])\s*(?:rupees|rs\.?)\b", re.I),
+    re.compile(r"\b([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?![\d])"),
 )
 
 

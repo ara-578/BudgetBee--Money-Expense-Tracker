@@ -19,7 +19,7 @@ from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 from django.urls import reverse
 
-from .models import Budget, Category, ChatMessage, RecurringExpense, SavingsGoal, Transaction, UserProfile
+from .models import Budget, Category, CashlyDocument, ChatMessage, RecurringExpense, SavingsGoal, Transaction, UserProfile
 from .services.ml_predictor import predict_category, predict_intent
 from .services.recurring import next_occurrence
 from .cashly.rag_engine import retrieve
@@ -445,6 +445,11 @@ class PublicPagesTests(FinanceTestCase):
         self.assertContains(response, "data-coin-stage")
         self.assertContains(response, "data-premium-3d")
         self.assertContains(response, "A gold BudgetBee coin")
+        self.assertNotContains(response, "data-cashly-mini-stage")
+        self.assertNotContains(response, "cashly-mini-robot")
+        self.assertNotContains(response, "data-cashly-roaming")
+        self.assertNotContains(response, "cashly-roaming.css")
+        self.assertNotContains(response, "cashly-roaming.js")
         self.assertContains(response, "budgetbee-hero.jpg")
         rendered_html = response.content.decode()
         self.assertLess(
@@ -532,6 +537,8 @@ class PublicPagesTests(FinanceTestCase):
         self.assertTemplateUsed(response, "tracker/home.html")
         self.assertContains(response, "Available Balance")
         self.assertContains(response, "Welcome back, finance-test-user")
+        self.assertNotContains(response, "dashboard-cashly-link")
+        self.assertNotContains(response, "cashly-robot.png?v=20261215-cashly")
         self.assertContains(response, "Here's your financial overview for")
         self.assertContains(response, "Total Income")
         self.assertContains(response, "Total Expenses")
@@ -780,6 +787,36 @@ class TransactionManagementTests(FinanceTestCase):
                 )
                 self.assertContains(history, "Weekly groceries")
 
+    def test_webp_electricity_bill_is_visible_and_filterable(self):
+        electricity_bill = SimpleUploadedFile(
+            "Elebill.webp",
+            b"RIFF\x00\x00\x00\x00WEBPVP8 ",
+            content_type="image/webp",
+        )
+
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                saved = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount="4783.00",
+                    category=self.expense_category,
+                    description="Electricity Bill",
+                    date=timezone.localdate(),
+                    receipt=electricity_bill,
+                )
+
+                response = self.client.get(reverse("tracker:bills_receipts"))
+                self.assertContains(response, reverse("tracker:receipt_view", args=[saved.pk]))
+                self.assertContains(response, '<img src="')
+                self.assertContains(response, "Electricity Bill")
+
+                filtered = self.client.get(
+                    reverse("tracker:bills_receipts"),
+                    {"file_type": "webp"},
+                )
+                self.assertEqual(filtered.context["page_obj"].object_list[0], saved)
+
     def test_expense_rejects_income_category(self):
         response = self.client.post(
             reverse("tracker:add_expense"),
@@ -836,6 +873,30 @@ class TransactionManagementTests(FinanceTestCase):
                 self.assertEqual(transaction.description, "Updated bill")
                 self.assertEqual(transaction.receipt.name, receipt_name)
                 self.assertTrue((Path(media_root) / receipt_name).is_file())
+
+    def test_transaction_history_has_seven_columns_and_visible_actions(self):
+        long_description = "A" * 220
+        transaction = Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount="9999999999.99",
+            category=self.expense_category,
+            description=long_description,
+            date=date(2026, 12, 12),
+            payment_method="bank",
+            notes="A" * 500,
+        )
+
+        response = self.client.get(reverse("tracker:transactions"))
+
+        self.assertContains(response, "Payment Method")
+        self.assertContains(response, "Actions")
+        self.assertContains(response, "column-actions")
+        self.assertContains(response, reverse("tracker:edit_transaction", args=[transaction.pk]))
+        self.assertContains(response, reverse("tracker:delete_transaction", args=[transaction.pk]))
+        self.assertContains(response, "transaction-mobile-card")
+        self.assertContains(response, "View details")
+        self.assertNotContains(response, "<th>Receipt</th>", html=False)
 
     def test_history_search_filters_and_pagination(self):
         matching = Transaction.objects.create(
@@ -966,6 +1027,43 @@ class TransactionManagementTests(FinanceTestCase):
         self.assertRedirects(response, reverse("tracker:transactions"))
         self.assertFalse(Transaction.objects.filter(pk=target.pk).exists())
         self.assertTrue(Transaction.objects.filter(pk=retained.pk).exists())
+
+    def test_csv_and_pdf_exports_are_user_scoped(self):
+        owned = Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount="42.50",
+            category=self.expense_category,
+            description="Owned export row",
+        )
+        other = get_user_model().objects.create_user(
+            username="export-other",
+            password="test-password",
+        )
+        Transaction.objects.create(
+            user=other,
+            transaction_type="expense",
+            amount="999.00",
+            category=self.expense_category,
+            description="Private export row",
+        )
+
+        csv_response = self.client.get(
+            reverse("tracker:export_transactions"),
+            {"format": "csv"},
+        )
+        self.assertEqual(csv_response.status_code, 200)
+        csv_text = csv_response.content.decode("utf-8")
+        self.assertIn(owned.description, csv_text)
+        self.assertNotIn("Private export row", csv_text)
+
+        pdf_response = self.client.get(
+            reverse("tracker:export_transactions"),
+            {"format": "pdf"},
+        )
+        self.assertEqual(pdf_response.status_code, 200)
+        self.assertEqual(pdf_response["Content-Type"], "application/pdf")
+        self.assertTrue(pdf_response.content.startswith(b"%PDF"))
 
 
 class AnalyticsTests(FinanceTestCase):
@@ -1176,6 +1274,143 @@ class AnalyticsTests(FinanceTestCase):
         )
 
 
+class CashlyDocumentTests(FinanceTestCase):
+    def test_csv_attachment_is_private_and_available_to_cashly(self):
+        csv_file = SimpleUploadedFile(
+            "bill.csv",
+            b"date,description,amount\n2026-12-12,Test Bill,1250.50\n",
+            content_type="text/csv",
+        )
+        response = self.client.post(
+            reverse("tracker:cashly_api"),
+            data={"message": "Summarize this uploaded CSV.", "attachments": csv_file},
+        )
+        self.assertEqual(response.status_code, 200)
+        document = CashlyDocument.objects.get(user=self.user)
+        self.assertEqual(document.original_name, "bill.csv")
+        self.assertIn("1250.5", document.extracted_text)
+        self.assertIn("bill.csv", response.json()["reply"])
+        self.assertIsNotNone(document.chat_message_id)
+        history = self.client.get(reverse("tracker:cashly_history"))
+        self.assertTrue(
+            any(
+                item["attachments"]
+                for item in history.json()["messages"]
+                if item["role"] == "user"
+            )
+        )
+
+    def test_webp_attachment_is_accepted_and_processed(self):
+        image_buffer = BytesIO()
+        Image.new("RGB", (32, 32), (22, 76, 53)).save(
+            image_buffer,
+            format="WEBP",
+        )
+        webp_file = SimpleUploadedFile(
+            "receipt.webp",
+            image_buffer.getvalue(),
+            content_type="image/webp",
+        )
+        response = self.client.post(
+            reverse("tracker:cashly_api"),
+            data={"message": "Summarize this uploaded image.", "attachments": webp_file},
+        )
+        self.assertEqual(response.status_code, 200)
+        document = CashlyDocument.objects.get(user=self.user)
+        self.assertEqual(document.original_name, "receipt.webp")
+        self.assertEqual(document.mime_type, "image/webp")
+        self.assertIn("receipt.webp", response.json()["reply"])
+
+    def test_text_document_attachment_is_accepted(self):
+        text_file = SimpleUploadedFile(
+            "bill-notes.txt",
+            b"Electricity bill total 1450 rupees",
+            content_type="text/plain",
+        )
+        response = self.client.post(
+            reverse("tracker:cashly_api"),
+            data={"message": "Read this bill note.", "attachments": text_file},
+        )
+        self.assertEqual(response.status_code, 200)
+        document = CashlyDocument.objects.get(user=self.user)
+        self.assertIn("1450", document.extracted_text)
+        self.assertIn("bill-notes.txt", response.json()["reply"])
+
+    def test_rejects_invalid_attachment_extension(self):
+        unsafe_file = SimpleUploadedFile(
+            "notes.exe",
+            b"MZ-invalid",
+            content_type="application/octet-stream",
+        )
+        response = self.client.post(
+            reverse("tracker:cashly_api"),
+            data={"message": "Read this.", "attachments": unsafe_file},
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(CashlyDocument.objects.filter(user=self.user).exists())
+
+    def test_uploaded_document_view_and_download_are_user_private(self):
+        text_file = SimpleUploadedFile(
+            "private-bill.txt",
+            b"Electricity 1450 rupees",
+            content_type="text/plain",
+        )
+        upload = self.client.post(
+            reverse("tracker:cashly_api"),
+            data={"message": "Add this bill.", "attachments": text_file},
+        )
+        self.assertEqual(upload.status_code, 200)
+        document = CashlyDocument.objects.get(user=self.user)
+
+        view = self.client.get(
+            reverse("tracker:cashly_document_view", args=[document.pk])
+        )
+        download = self.client.get(
+            reverse("tracker:cashly_document_download", args=[document.pk])
+        )
+        self.assertEqual(view.status_code, 200)
+        self.assertEqual(download.status_code, 200)
+
+        other = get_user_model().objects.create_user(
+            username="private-bill-other",
+            password="test-password",
+        )
+        other_client = Client()
+        other_client.force_login(other)
+        denied_view = other_client.get(
+            reverse("tracker:cashly_document_view", args=[document.pk])
+        )
+        denied_download = other_client.get(
+            reverse("tracker:cashly_document_download", args=[document.pk])
+        )
+        self.assertEqual(denied_view.status_code, 404)
+        self.assertEqual(denied_download.status_code, 404)
+
+    def test_documents_are_isolated_by_user(self):
+        first = CashlyDocument.objects.create(
+            user=self.user,
+            session_key="private-session",
+            original_name="private.pdf",
+            mime_type="application/pdf",
+            size_bytes=12,
+            extracted_text="private invoice",
+        )
+        other = get_user_model().objects.create_user(
+            username="other-document-user",
+            password="test-password",
+        )
+        second = CashlyDocument.objects.create(
+            user=other,
+            session_key="other-session",
+            original_name="other.pdf",
+            mime_type="application/pdf",
+            size_bytes=12,
+            extracted_text="other invoice",
+        )
+        self.assertTrue(CashlyDocument.objects.filter(user=self.user).filter(pk=first.pk).exists())
+        self.assertFalse(CashlyDocument.objects.filter(user=self.user).filter(pk=second.pk).exists())
+
+
 class CashlyAssistantTests(FinanceTestCase):
     def post_chat(self, client, message):
         return client.post(
@@ -1206,6 +1441,463 @@ class CashlyAssistantTests(FinanceTestCase):
             response = self.post_chat(client, answer)
         self.fail("Cashly did not reach transaction confirmation.")
 
+    def test_natural_grocery_purchase_is_confirmed_and_saved(self):
+        groceries = Category.objects.create(name="Groceries", category_type="expense")
+        self.client.get(reverse("tracker:cashly_chat"))
+
+        with patch(
+            "tracker.cashly.response_engine.predict_category",
+            return_value={"label": "Groceries", "confidence": 1.0},
+        ):
+            response = self.post_chat(
+                self.client,
+                "I purchased groceries for ₹1,500 from ABC Grocery Shop using UPI.",
+            )
+            self.assertIn("what date was this transaction", response.json()["reply"].casefold())
+            response = self.post_chat(self.client, "today")
+
+        self.assertTrue(response.json()["confirmation_required"])
+        preview = response.json()["data"]["transaction_preview"]
+        self.assertEqual(preview["description"], "ABC Grocery Shop")
+        self.assertEqual(preview["payment_method"], "upi")
+        self.assertEqual(preview["category"], "Groceries")
+        self.assertEqual(preview["amount"], "1500")
+
+        response = self.post_chat(self.client, "yes")
+        self.assertTrue(response.json()["saved"])
+        saved = Transaction.objects.get(user=self.user)
+        self.assertEqual(saved.category, groceries)
+        self.assertEqual(saved.description, "ABC Grocery Shop")
+        self.assertEqual(saved.payment_method, "upi")
+
+    def test_receipt_retrieval_and_date_questions_use_real_records(self):
+        utilities = Category.objects.create(
+            name="Bills & Utilities",
+            category_type="expense",
+        )
+        groceries = Category.objects.create(
+            name="Groceries",
+            category_type="expense",
+        )
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                electricity = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount=Decimal("1500.00"),
+                    category=utilities,
+                    description="Electricity Bill",
+                    date=date(2026, 12, 12),
+                    payment_method="upi",
+                    bill_date=date(2026, 12, 10),
+                    due_date=date(2026, 12, 20),
+                    receipt=SimpleUploadedFile(
+                        "electricity_bill.pdf",
+                        b"%PDF-1.4\ntest",
+                        content_type="application/pdf",
+                    ),
+                )
+                grocery = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount=Decimal("300.00"),
+                    category=groceries,
+                    description="ABC Supermarket",
+                    date=date(2026, 12, 11),
+                    payment_method="card",
+                    receipt=SimpleUploadedFile(
+                        "grocery_receipt.jpg",
+                        b"\xff\xd8\xfftest",
+                        content_type="image/jpeg",
+                    ),
+                )
+                other = get_user_model().objects.create_user(
+                    username="receipt-date-other",
+                    password="test-password",
+                )
+                Transaction.objects.create(
+                    user=other,
+                    transaction_type="expense",
+                    amount=Decimal("9999.00"),
+                    category=utilities,
+                    description="Private Electricity Bill",
+                    date=date(2026, 12, 12),
+                    receipt=SimpleUploadedFile(
+                        "private.pdf",
+                        b"%PDF-1.4\ntest",
+                        content_type="application/pdf",
+                    ),
+                )
+                self.client.get(reverse("tracker:cashly_chat"))
+
+                pending = self.post_chat(self.client, "Add an expense of 900.")
+                self.assertFalse(pending.json().get("saved", False))
+                receipts = self.post_chat(self.client, "Show my receipts.")
+                self.assertEqual(
+                    {item["transaction_id"] for item in receipts.json()["data"]["receipts"]},
+                    {electricity.pk, grocery.pk},
+                )
+                self.assertFalse(receipts.json().get("confirmation_required", False))
+
+                upload = self.post_chat(
+                    self.client,
+                    "When did I upload my electricity bill?",
+                )
+                self.assertIn("uploaded on", upload.json()["reply"].casefold())
+                self.assertEqual(
+                    upload.json()["data"]["receipts"][0]["transaction_id"],
+                    electricity.pk,
+                )
+
+                added = self.post_chat(
+                    self.client,
+                    "When did I add my electricty bill in this?",
+                )
+                self.assertIn("uploaded on", added.json()["reply"].casefold())
+                self.assertEqual(
+                    added.json()["data"]["receipts"][0]["transaction_id"],
+                    electricity.pk,
+                )
+
+                show = self.post_chat(self.client, "Show my electricity bill.")
+                self.assertEqual(
+                    show.json()["data"]["receipts"][0]["filename"],
+                    "electricity_bill.pdf",
+                )
+                self.assertEqual(
+                    show.json()["data"]["receipts"][0]["bill_date"],
+                    "2026-12-10",
+                )
+                self.assertEqual(
+                    show.json()["data"]["receipts"][0]["due_date"],
+                    "2026-12-20",
+                )
+
+                bill_date = self.post_chat(
+                    self.client,
+                    "What is the bill date of my electricity bill?",
+                )
+                self.assertIn("10 december 2026", bill_date.json()["reply"].casefold())
+
+                due_date = self.post_chat(
+                    self.client,
+                    "What is the due date of my electricity bill?",
+                )
+                self.assertIn("20 december 2026", due_date.json()["reply"].casefold())
+
+                amount = self.post_chat(
+                    self.client,
+                    "What is the amount of my electricity bill?",
+                )
+                self.assertIn("1,500", amount.json()["reply"])
+
+                paid = self.post_chat(
+                    self.client,
+                    "When did I pay my electricity bill?",
+                )
+                self.assertIn("12 december 2026", paid.json()["reply"].casefold())
+
+                last_payment = self.post_chat(
+                    self.client,
+                    "What was my last electricity payment?",
+                )
+                self.assertEqual(
+                    last_payment.json()["data"]["transactions"][0]["id"],
+                    electricity.pk,
+                )
+
+                grocery_date = self.post_chat(
+                    self.client,
+                    "When did I purchase groceries from the supermarket?",
+                )
+                self.assertEqual(
+                    grocery_date.json()["data"]["transactions"][0]["id"],
+                    grocery.pk,
+                )
+                self.assertIn("11 december 2026", grocery_date.json()["reply"].casefold())
+
+                last_grocery = self.post_chat(
+                    self.client,
+                    "Show my last grocery purchase.",
+                )
+                self.assertEqual(
+                    last_grocery.json()["data"]["transactions"][0]["id"],
+                    grocery.pk,
+                )
+
+                supermarket = self.post_chat(
+                    self.client,
+                    "What did I spend at the supermarket?",
+                )
+                self.assertEqual(
+                    supermarket.json()["data"]["transactions"][0]["id"],
+                    grocery.pk,
+                )
+
+                uploaded_month = self.post_chat(
+                    self.client,
+                    "Show all receipts uploaded this month.",
+                )
+                self.assertEqual(
+                    {item["transaction_id"] for item in uploaded_month.json()["data"]["receipts"]},
+                    {electricity.pk, grocery.pk},
+                )
+
+                exact_amount = self.post_chat(
+                    self.client,
+                    "Find my receipt for ₹1,500.",
+                )
+                self.assertEqual(
+                    exact_amount.json()["data"]["receipts"][0]["transaction_id"],
+                    electricity.pk,
+                )
+
+                missing = self.post_chat(
+                    self.client,
+                    "Find my receipt for ₹9,999.",
+                )
+                self.assertIn(
+                    "couldn't find a matching transaction or receipt",
+                    missing.json()["reply"].casefold(),
+                )
+
+                self.client.get(reverse("tracker:cashly_chat"))
+                refreshed = self.post_chat(self.client, "Show my electricity bill.")
+                self.assertEqual(
+                    refreshed.json()["data"]["receipts"][0]["transaction_id"],
+                    electricity.pk,
+                )
+                preview = self.client.get(
+                    reverse("tracker:receipt_view", args=[electricity.pk])
+                )
+                self.assertEqual(preview.status_code, 200)
+                preview.close()
+
+    def test_multiple_electricity_receipts_require_selection(self):
+        utilities = Category.objects.create(
+            name="Bills & Utilities",
+            category_type="expense",
+        )
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                first = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount=Decimal("1500.00"),
+                    category=utilities,
+                    description="Electricity Bill",
+                    date=date(2026, 12, 12),
+                    receipt=SimpleUploadedFile(
+                        "electricity-one.pdf",
+                        b"%PDF-1.4\ntest",
+                        content_type="application/pdf",
+                    ),
+                )
+                second = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount=Decimal("1600.00"),
+                    category=utilities,
+                    description="Electricity Bill",
+                    date=date(2026, 12, 13),
+                    receipt=SimpleUploadedFile(
+                        "electricity-two.pdf",
+                        b"%PDF-1.4\ntest",
+                        content_type="application/pdf",
+                    ),
+                )
+                self.client.get(reverse("tracker:cashly_chat"))
+                response = self.post_chat(self.client, "Show my electricity bill.")
+                ids = {
+                    item["transaction_id"]
+                    for item in response.json()["data"]["receipts"]
+                }
+                self.assertEqual(ids, {first.pk, second.pk})
+                self.assertIn("several matching receipts", response.json()["reply"].casefold())
+
+    def test_view_receipts_returns_exact_empty_state_message(self):
+        self.client.get(reverse("tracker:cashly_chat"))
+        response = self.post_chat(self.client, "Show my receipts.")
+        self.assertEqual(
+            response.json()["reply"],
+            "You haven't uploaded any receipts yet. "
+            "Upload a bill or receipt to view it here.",
+        )
+        self.assertEqual(response.json()["data"]["receipts"], [])
+
+    def test_purchase_missing_details_asks_one_question_at_a_time(self):
+        Category.objects.create(name="Groceries", category_type="expense")
+        self.client.get(reverse("tracker:cashly_chat"))
+
+        with patch(
+            "tracker.cashly.response_engine.predict_category",
+            return_value={"label": "Groceries", "confidence": 1.0},
+        ):
+            response = self.post_chat(
+                self.client,
+                "I bought vegetables for ₹300 and paid using UPI.",
+            )
+        self.assertIn("what date", response.json()["reply"].casefold())
+        self.assertFalse(response.json().get("confirmation_required", False))
+
+        response = self.post_chat(self.client, "today")
+        self.assertIn("description", response.json()["reply"].casefold())
+        response = self.post_chat(self.client, "skip")
+        self.assertTrue(response.json()["confirmation_required"])
+        self.assertEqual(Transaction.objects.count(), 0)
+
+    def test_database_retrieval_matches_real_transactions_and_is_user_scoped(self):
+        groceries = Category.objects.create(name="Groceries", category_type="expense")
+        shopping = Category.objects.create(name="Shopping", category_type="expense")
+        today = timezone.localdate()
+        current_month = today.replace(day=1)
+        previous_month = (
+            date(current_month.year - 1, 12, 1)
+            if current_month.month == 1
+            else date(current_month.year, current_month.month - 1, 1)
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("1500.00"),
+            category=groceries,
+            description="ABC Grocery Shop",
+            date=current_month,
+            payment_method="upi",
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("300.00"),
+            category=groceries,
+            description="ABC Grocery Shop",
+            date=previous_month,
+            payment_method="cash",
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("2000.00"),
+            category=shopping,
+            description="Supermarket",
+            date=current_month,
+            payment_method="card",
+        )
+        other = get_user_model().objects.create_user(
+            username="cashly-private-other",
+            password="test-password",
+        )
+        Transaction.objects.create(
+            user=other,
+            transaction_type="expense",
+            amount=Decimal("7777.00"),
+            category=groceries,
+            description="Private Shop",
+            date=today,
+            payment_method="upi",
+        )
+        self.client.get(reverse("tracker:cashly_chat"))
+
+        with patch(
+            "tracker.cashly.response_engine.predict_category",
+            return_value={"label": "Groceries", "confidence": 1.0},
+        ):
+            latest = self.post_chat(self.client, "Show my last grocery purchase.")
+            shop = self.post_chat(
+                self.client,
+                "Show all transactions made at ABC Grocery Shop.",
+            )
+            total = self.post_chat(
+                self.client,
+                "How much did I spend on groceries this month?",
+            )
+            count = self.post_chat(
+                self.client,
+                "How many grocery purchases did I make this month?",
+            )
+            compare = self.post_chat(
+                self.client,
+                "Compare my grocery expenses for the last two months.",
+            )
+
+        upi = self.post_chat(self.client, "Show my transactions paid through UPI.")
+        exact = self.post_chat(self.client, "Show details of my ₹1,500 purchase.")
+        missing = self.post_chat(self.client, "Show details of my ₹9,999 purchase.")
+        private = self.post_chat(self.client, "Show details of my ₹7,777 purchase.")
+
+        self.assertEqual(latest.json()["data"]["transactions"][0]["description"], "ABC Grocery Shop")
+        self.assertEqual(len(shop.json()["data"]["transactions"]), 2)
+        self.assertEqual(total.json()["data"]["expenses"], "1500")
+        self.assertEqual(count.json()["data"]["count"], 1)
+        self.assertIn("comparison", compare.json()["data"])
+        self.assertEqual(upi.json()["data"]["transactions"][0]["payment_method"], "upi")
+        self.assertEqual(exact.json()["data"]["transactions"][0]["amount"], "1500.00")
+        self.assertEqual(missing.json()["data"]["transactions"], [])
+        self.assertEqual(private.json()["data"]["transactions"], [])
+
+    def test_qa_card_css_has_no_movement(self):
+        css_path = Path(__file__).resolve().parents[1] / "static" / "css" / "cashly.css"
+        css = css_path.read_text(encoding="utf-8")
+        card_block = css.split(".cashly-qa-card {", 1)[1].split("}", 1)[0]
+        hover_block = css.split(".cashly-qa-card:hover {", 1)[1].split("}", 1)[0]
+        self.assertIn("transform: none !important", card_block)
+        self.assertIn("animation: none !important", card_block)
+        self.assertNotIn("translateY", card_block)
+        self.assertNotIn("translateY", hover_block)
+
+    def test_new_question_interrupts_pending_expense_without_saving(self):
+        food = Category.objects.create(name="Food & Dining", category_type="expense")
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("800.00"),
+            category=food,
+            description="Existing grocery purchase",
+        )
+        self.client.get(reverse("tracker:cashly_chat"))
+
+        pending = self.post_chat(self.client, "Add an expense of 900.")
+        self.assertFalse(pending.json().get("saved", False))
+        history = self.post_chat(self.client, "Now show my transaction history.")
+
+        self.assertIn("Existing grocery purchase", history.json()["reply"])
+        self.assertFalse(history.json().get("confirmation_required", False))
+        self.assertEqual(Transaction.objects.count(), 1)
+
+    def test_uploaded_electricity_text_bill_can_be_confirmed_and_attached(self):
+        utilities = Category.objects.create(
+            name="Bills & Utilities",
+            category_type="expense",
+        )
+        text_file = SimpleUploadedFile(
+            "electricity-bill.txt",
+            b"Electricity bill total 1450 rupees date 2026-12-12",
+            content_type="text/plain",
+        )
+        response = self.client.post(
+            reverse("tracker:cashly_api"),
+            data={
+                "message": "Add this electricity bill to my expenses.",
+                "attachments": text_file,
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("payment method", response.json()["reply"].casefold())
+        uploads = response.json()["data"]["uploads"]
+        self.assertEqual(len(uploads), 1)
+        self.assertEqual(uploads[0]["name"], "electricity-bill.txt")
+        self.assertIn("/cashly/documents/", uploads[0]["view_url"])
+
+        response = self.post_chat(self.client, "UPI")
+        self.assertTrue(response.json()["confirmation_required"])
+        response = self.post_chat(self.client, "yes")
+
+        self.assertTrue(response.json()["saved"])
+        saved = Transaction.objects.get(user=self.user)
+        self.assertEqual(saved.category, utilities)
+        self.assertEqual(saved.amount, Decimal("1450.00"))
+        self.assertTrue(saved.receipt)
+
     def test_chat_page_renders_robot_navigation_and_assets(self):
         response = self.client.get(reverse("tracker:cashly_chat"))
 
@@ -1223,6 +1915,8 @@ class CashlyAssistantTests(FinanceTestCase):
         self.assertContains(response, 'id="cashlyToggle"')
         self.assertContains(response, 'id="cashlyChatBody"')
         self.assertContains(response, "Monthly Summary")
+        self.assertContains(response, "View My Receipts")
+        self.assertContains(response, "Upload a Bill")
         self.assertContains(response, "Add an expense with a receipt")
         self.assertNotContains(response, 'aria-hidden="true">C</span>')
         self.assertNotContains(response, "Chat functionality is not connected yet")
@@ -1385,17 +2079,18 @@ class CashlyAssistantTests(FinanceTestCase):
         )
 
         saving = self.post_chat(self.client, "Give me saving tips.")
-        self.assertIn("Sources:", saving.json()["reply"])
-        self.assertIn("saving_tips.txt", saving.json()["sources"])
+        self.assertNotIn("Sources:", saving.json()["reply"])
+        self.assertIn("Save smarter", saving.json()["reply"])
+        self.assertIn("Food & Dining", saving.json()["reply"])
         budget = self.post_chat(self.client, "How can I manage my monthly budget?")
-        self.assertIn("budgeting.txt", budget.json()["sources"])
+        self.assertNotIn("Sources:", budget.json()["reply"])
         unusual = self.post_chat(self.client, "Detect unusual expenses.")
         self.assertIn("at least 8", unusual.json()["reply"])
 
         clear = self.post_chat(self.client, "Clear my chat.")
         self.assertTrue(clear.json()["cleared"])
         self.assertEqual(Transaction.objects.count(), 2)
-        self.assertFalse(ChatMessage.objects.exists())
+        self.assertFalse(ChatMessage.objects.filter(is_deleted=False).exists())
 
     def test_income_and_expense_collection_validates_each_field_and_supports_edits(self):
         food = Category.objects.create(
@@ -1527,6 +2222,142 @@ class CashlyAssistantTests(FinanceTestCase):
         history = client.get(reverse("tracker:cashly_history"))
         self.assertEqual(history.json()["messages"], [])
         self.assertFalse(ChatMessage.objects.filter(user=second_user).exists())
+
+    def test_delete_one_chat_message_preserves_other_messages_and_transactions(self):
+        self.client.get(reverse("tracker:cashly_chat"))
+        first = self.post_chat(self.client, "Hello Cashly.")
+        self.assertEqual(first.status_code, 200)
+        user_message = ChatMessage.objects.get(role="user")
+        assistant_message = ChatMessage.objects.get(role="assistant")
+
+        category = Category.objects.create(
+            name="Delete chat test",
+            category_type="expense",
+        )
+        transaction = Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount="125.00",
+            category=category,
+            description="Unrelated transaction",
+            date=timezone.localdate(),
+        )
+
+        response = self.client.post(
+            reverse("tracker:cashly_delete_message", args=[user_message.pk]),
+            data="{}",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["deleted"])
+        user_message.refresh_from_db()
+        self.assertTrue(user_message.is_deleted)
+        self.assertTrue(ChatMessage.objects.filter(pk=assistant_message.pk).exists())
+        self.assertTrue(Transaction.objects.filter(pk=transaction.pk).exists())
+
+        history = self.client.get(reverse("tracker:cashly_history"))
+        history_ids = [item["id"] for item in history.json()["messages"]]
+        self.assertNotIn(user_message.pk, history_ids)
+        self.assertIn(assistant_message.pk, history_ids)
+
+    def test_deleting_pending_transaction_message_resets_workflow_without_saving(self):
+        food = Category.objects.create(
+            name="Food & Dining",
+            category_type="expense",
+        )
+        self.client.get(reverse("tracker:cashly_chat"))
+        user_message = ChatMessage.objects.create(
+            session_key=self.client.session.session_key,
+            user=self.user,
+            role="user",
+            content="I spent 900 on food.",
+        )
+        session = self.client.session
+        session["cashly_pending"] = {
+            "transaction_type": "expense",
+            "amount": "900",
+            "category_id": food.pk,
+            "category_name": food.name,
+            "missing": "date",
+            "awaiting_confirmation": False,
+        }
+        session["cashly_pending_owner"] = self.user.pk
+        session.save()
+
+        deleted = self.client.post(
+            reverse("tracker:cashly_delete_message", args=[user_message.pk]),
+            data="{}",
+            content_type="application/json",
+        )
+
+        self.assertEqual(deleted.status_code, 200)
+        self.assertTrue(deleted.json()["pending_reset"])
+        self.assertEqual(
+            self.client.session.get("cashly_pending"),
+            None,
+        )
+        self.assertFalse(Transaction.objects.filter(category=food).exists())
+
+    def test_deleting_unrelated_message_preserves_active_workflow(self):
+        food = Category.objects.create(
+            name="Preserved workflow food",
+            category_type="expense",
+        )
+        self.client.get(reverse("tracker:cashly_chat"))
+        unrelated = ChatMessage.objects.create(
+            session_key=self.client.session.session_key,
+            user=self.user,
+            role="user",
+            content="An unrelated old message.",
+        )
+        session = self.client.session
+        session["cashly_pending"] = {
+            "transaction_type": "expense",
+            "amount": "900",
+            "category_id": food.pk,
+            "category_name": food.name,
+            "missing": "date",
+            "awaiting_confirmation": False,
+            "owner_message_id": unrelated.pk + 1000,
+        }
+        session["cashly_pending_owner"] = self.user.pk
+        session.save()
+
+        deleted = self.client.post(
+            reverse("tracker:cashly_delete_message", args=[unrelated.pk]),
+            data="{}",
+            content_type="application/json",
+        )
+
+        self.assertEqual(deleted.status_code, 200)
+        self.assertFalse(deleted.json()["pending_reset"])
+        self.assertEqual(
+            self.client.session.get("cashly_pending")["owner_message_id"],
+            unrelated.pk + 1000,
+        )
+
+    def test_user_cannot_delete_another_users_chat_message(self):
+        user_model = get_user_model()
+        other_user = user_model.objects.create_user(
+            username="cashly-delete-other",
+            password="test-password",
+        )
+        other_client = Client()
+        other_client.force_login(other_user)
+        other_client.get(reverse("tracker:cashly_chat"))
+        other_reply = self.post_chat(other_client, "Private Cashly message.")
+        self.assertEqual(other_reply.status_code, 200)
+        private_message = ChatMessage.objects.filter(user=other_user, role="user").get()
+
+        self.client.force_login(self.user)
+        response = self.client.post(
+            reverse("tracker:cashly_delete_message", args=[private_message.pk]),
+            data="{}",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 404)
+        private_message.refresh_from_db()
+        self.assertFalse(private_message.is_deleted)
 
     def test_finance_records_and_chat_actions_are_scoped_to_signed_in_user(self):
         other_user = get_user_model().objects.create_user(
@@ -1825,7 +2656,9 @@ class CashlyAssistantTests(FinanceTestCase):
         )
         self.assertIn("Food & Dining", suggestion.json()["reply"])
         self.assertIn("₹800.00", suggestion.json()["reply"])
-        self.assertIn("saving_tips.txt", suggestion.json()["sources"])
+        self.assertIn("₹720.00", suggestion.json()["reply"])
+        self.assertIn("₹300.00 over", suggestion.json()["reply"])
+        self.assertNotIn("Sources:", suggestion.json()["reply"])
 
     def test_cashly_intent_rules_cover_all_requested_message_examples(self):
         examples = {
@@ -1846,6 +2679,10 @@ class CashlyAssistantTests(FinanceTestCase):
             "How much did I spend last month?": "monthly_summary",
             "Show my recent transactions.": "transaction_history",
             "Give me saving tips.": "saving_tips",
+            "How can I reduce my expenses?": "saving_tips",
+            "How can I save on expenditure?": "saving_tips",
+            "Show my future budget.": "saving_tips",
+            "Create my next month spending plan.": "saving_tips",
             "How can I manage my monthly budget?": "budget_advice",
             "Detect unusual expenses.": "anomaly_check",
         }
@@ -1954,6 +2791,84 @@ class CashlyAssistantTests(FinanceTestCase):
                 )
                 self.assertEqual(denied.status_code, 404)
 
+    def test_cashly_receipt_matching_supports_multiple_date_amount_and_missing_cases(self):
+        food = Category.objects.create(
+            name="Food & Dining",
+            category_type="expense",
+        )
+        utilities = Category.objects.create(
+            name="Bills & Utilities",
+            category_type="expense",
+        )
+        with TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                first = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount=Decimal("3000.00"),
+                    category=food,
+                    description="Grocery Shopping",
+                    date=date(2026, 12, 5),
+                    receipt=SimpleUploadedFile(
+                        "grocery-december.jpg",
+                        b"\xff\xd8\xfftest",
+                        content_type="image/jpeg",
+                    ),
+                )
+                second = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount=Decimal("3000.00"),
+                    category=food,
+                    description="Grocery Market",
+                    date=date(2026, 12, 18),
+                    receipt=SimpleUploadedFile(
+                        "grocery-market.jpg",
+                        b"\xff\xd8\xfftest",
+                        content_type="image/jpeg",
+                    ),
+                )
+                electricity = Transaction.objects.create(
+                    user=self.user,
+                    transaction_type="expense",
+                    amount=Decimal("1450.00"),
+                    category=utilities,
+                    description="Electricity Bill",
+                    date=date(2026, 12, 20),
+                )
+
+                december = self.post_chat(
+                    self.client,
+                    "Show my December 2026 grocery bills.",
+                )
+                december_receipts = december.json()["data"]["receipts"]
+                self.assertEqual(
+                    {item["transaction_id"] for item in december_receipts},
+                    {first.pk, second.pk},
+                )
+
+                amount = self.post_chat(
+                    self.client,
+                    "Show my ₹3000 bill.",
+                )
+                amount_data = amount.json()
+                self.assertEqual(len(amount_data["data"]["receipts"]), 2)
+
+                follow_up = self.post_chat(
+                    self.client,
+                    "Download it.",
+                )
+                self.assertIn("download", follow_up.json()["reply"].casefold())
+                self.assertTrue(follow_up.json()["data"]["receipts"])
+
+                missing = self.post_chat(
+                    self.client,
+                    "Show my electricity bill.",
+                )
+                missing_reply = missing.json()["reply"]
+                self.assertIn("no bill or receipt", missing_reply.casefold())
+                self.assertEqual(missing.json()["data"]["receipts"], [])
+
     def test_transaction_edit_delete_and_duplicate_prevention_require_confirmation(self):
         food = Category.objects.create(
             name="Food & Dining",
@@ -1971,7 +2886,7 @@ class CashlyAssistantTests(FinanceTestCase):
         self.client.get(reverse("tracker:cashly_chat"))
         history = self.post_chat(self.client, "Show my transaction history.")
         history_reply = history.json()["reply"]
-        self.assertNotIn(f"#{original.pk}", history_reply)
+        self.assertIn(f"#{original.pk}", history_reply)
         self.assertIn(original.category.name, history_reply)
         self.assertIn(original.description, history_reply)
 
@@ -2134,3 +3049,284 @@ class CashlyAssistantTests(FinanceTestCase):
         bad_amt = self.post_chat(self.client, "-500")
         self.assertIn("positive amount", bad_amt.json()["reply"].casefold())
         self.post_chat(self.client, "cancel")
+
+    def test_cashly_transaction_lookup_returns_all_database_fields_and_context(self):
+        groceries = Category.objects.create(
+            name="Groceries",
+            category_type="expense",
+        )
+        uploaded_at = timezone.now() - timedelta(days=8)
+        first = Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("1250.00"),
+            category=groceries,
+            description="FreshMart Supermarket",
+            date=timezone.localdate() - timedelta(days=30),
+            payment_method="upi",
+            notes="Weekly household groceries",
+            receipt="receipts/supermarket-june.pdf",
+        )
+        second = Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("750.00"),
+            category=groceries,
+            description="City Grocery Shop",
+            date=timezone.localdate() - timedelta(days=20),
+            payment_method="cash",
+            notes="Produce",
+            receipt="receipts/grocery-shop.pdf",
+        )
+        Transaction.objects.filter(pk=first.pk).update(
+            receipt_uploaded_at=uploaded_at,
+        )
+        other_user = get_user_model().objects.create_user(
+            username="transaction-lookup-private",
+            password="test-password",
+        )
+        Transaction.objects.create(
+            user=other_user,
+            transaction_type="expense",
+            amount=Decimal("9999.00"),
+            category=groceries,
+            description="Private Supermarket",
+            payment_method="upi",
+            receipt=SimpleUploadedFile(
+                "private-supermarket.pdf",
+                b"%PDF-1.4\nprivate",
+                content_type="application/pdf",
+            ),
+        )
+        self.client.get(reverse("tracker:cashly_chat"))
+
+        details = self.post_chat(
+            self.client,
+            "Show all details of my supermarket purchase.",
+        ).json()
+        transactions = details["data"]["transactions"]
+        self.assertEqual({row["id"] for row in transactions}, {first.pk, second.pk})
+        first_details = next(row for row in transactions if row["id"] == first.pk)
+        self.assertEqual(first_details["transaction_date"], first.date.isoformat())
+        self.assertEqual(first_details["amount"], "1250.00")
+        self.assertEqual(first_details["category"], "Groceries")
+        self.assertEqual(first_details["description"], "FreshMart Supermarket")
+        self.assertEqual(first_details["payment_method"], "upi")
+        self.assertEqual(first_details["notes"], "Weekly household groceries")
+        self.assertEqual(first_details["receipt_filename"], "supermarket-june.pdf")
+        self.assertTrue(first_details["receipt_view_url"])
+        self.assertIn("Not separately recorded", details["reply"])
+
+        payment_followup = self.post_chat(
+            self.client,
+            "Which payment method did I use?",
+        ).json()
+        self.assertEqual(
+            {row["id"] for row in payment_followup["data"]["transactions"]},
+            {first.pk, second.pk},
+        )
+        upi = self.post_chat(
+            self.client,
+            "Did I pay for groceries using UPI?",
+        ).json()
+        self.assertEqual(
+            [row["id"] for row in upi["data"]["transactions"]],
+            [first.pk],
+        )
+
+        upload_date = self.post_chat(
+            self.client,
+            "When did I upload my supermarket bill?",
+        ).json()
+        self.assertEqual(
+            {row["transaction_id"] for row in upload_date["data"]["receipts"]},
+            {first.pk, second.pk},
+        )
+        first_receipt = next(
+            row for row in upload_date["data"]["receipts"]
+            if row["transaction_id"] == first.pk
+        )
+        self.assertEqual(first_receipt["uploaded_at"][:10], uploaded_at.date().isoformat())
+        self.assertNotEqual(first_receipt["uploaded_at"][:10], first.date.isoformat())
+
+    def test_cashly_monthly_savings_plan_uses_actual_completed_month(self):
+        salary = Category.objects.create(
+            name="Monthly salary",
+            category_type="income",
+        )
+        food = Category.objects.create(
+            name="Food & Dining",
+            category_type="expense",
+        )
+        shopping = Category.objects.create(
+            name="Shopping",
+            category_type="expense",
+        )
+        rent = Category.objects.create(
+            name="Rent",
+            category_type="expense",
+        )
+        subscriptions = Category.objects.create(
+            name="Subscriptions",
+            category_type="expense",
+        )
+        recurring = RecurringExpense.objects.create(
+            user=self.user,
+            title="Monthly streaming",
+            amount=Decimal("1000.00"),
+            category=subscriptions,
+            payment_method="card",
+            frequency="monthly",
+            next_date=date(2026, 3, 1),
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="income",
+            amount=Decimal("10000.00"),
+            category=salary,
+            description="Salary",
+            date=date(2026, 2, 1),
+        )
+        for amount, category, description, recurring_source in (
+            ("1000.00", food, "Dinner", None),
+            ("2000.00", shopping, "Clothing", None),
+            ("3000.00", rent, "Monthly rent", None),
+            ("1000.00", subscriptions, "Streaming", recurring),
+        ):
+            Transaction.objects.create(
+                user=self.user,
+                transaction_type="expense",
+                amount=Decimal(amount),
+                category=category,
+                description=description,
+                date=date(2026, 2, 10),
+                recurring_source=recurring_source,
+            )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("5000.00"),
+            category=rent,
+            description="Previous month rent",
+            date=date(2026, 1, 10),
+        )
+        self.client.get(reverse("tracker:cashly_chat"))
+
+        with patch(
+            "tracker.cashly.response_engine.timezone.localdate",
+            return_value=date(2026, 3, 15),
+        ):
+            analysis = self.post_chat(
+                self.client,
+                "Analyze my previous month's expenditure.",
+            ).json()
+            savings_plan = self.post_chat(
+                self.client,
+                "How can I save more money next month?",
+            ).json()
+            future_budget = self.post_chat(
+                self.client,
+                "Show my future budget.",
+            ).json()
+            personalized_budget = self.post_chat(
+                self.client,
+                "How can I manage my monthly budget?",
+            ).json()
+            category_advice = self.post_chat(
+                self.client,
+                "Which category should I reduce spending on?",
+            ).json()
+            plan_request = self.post_chat(
+                self.client,
+                "Create a realistic monthly savings plan.",
+            ).json()
+
+        data = analysis["data"]
+        self.assertEqual(data["period"], "February 2026")
+        self.assertEqual(data["total_income"], "10000")
+        self.assertEqual(data["total_expenses"], "7000")
+        self.assertEqual(data["savings"], "3000")
+        self.assertEqual(Decimal(data["savings_rate"]), Decimal("30"))
+        self.assertEqual(data["average_daily_expense"], "250.00")
+        self.assertEqual(data["highest_spending_category"], "Rent")
+        self.assertEqual(data["previous_month_expenses"], "5000")
+        self.assertEqual(Decimal(data["month_to_month_change_percent"]), Decimal("40"))
+        self.assertEqual(data["estimated_monthly_savings_opportunity"], "400.00")
+        self.assertEqual(data["estimated_next_month_savings"], "3400.00")
+        self.assertEqual(data["recurring_expenses"][0]["recurring_source__title"], "Monthly streaming")
+        self.assertIn("if your circumstances allow", analysis["reply"])
+        self.assertIn("Optional review opportunities", savings_plan["reply"])
+        self.assertEqual(future_budget["data"]["total_expenses"], "7000")
+        self.assertIn("Next-month plan", future_budget["reply"])
+        self.assertEqual(personalized_budget["data"]["total_expenses"], "7000")
+        self.assertIn("Next-month plan", personalized_budget["reply"])
+        self.assertIn("Shopping", category_advice["reply"])
+        self.assertIn("Next-month plan", plan_request["reply"])
+
+    def test_income_and_expense_history_is_returned_without_amount_validation(self):
+        income_category = Category.objects.create(
+            name="History income",
+            category_type="income",
+        )
+        expense_category = Category.objects.create(
+            name="History expense",
+            category_type="expense",
+        )
+        income = Transaction.objects.create(
+            user=self.user,
+            transaction_type="income",
+            amount=Decimal("5000.00"),
+            category=income_category,
+            description="Salary received",
+        )
+        expense = Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("250.00"),
+            category=expense_category,
+            description="Utility payment",
+        )
+        self.client.get(reverse("tracker:cashly_chat"))
+
+        response = self.post_chat(
+            self.client,
+            "Show all my income and expenses.",
+        ).json()
+
+        self.assertEqual(
+            {item["id"] for item in response["data"]["transactions"]},
+            {income.pk, expense.pk},
+        )
+        self.assertNotIn("amount should", response["reply"].casefold())
+        self.assertNotIn("validation", response["reply"].casefold())
+
+    def test_transaction_form_card_has_no_hover_or_pointer_motion(self):
+        project_root = Path(__file__).resolve().parents[1]
+        css = (project_root / "static" / "css" / "style.css").read_text(
+            encoding="utf-8"
+        )
+        redesign_css = (
+            project_root / "static" / "css" / "redesign.css"
+        ).read_text(encoding="utf-8")
+        javascript = (project_root / "static" / "js" / "app-ui.js").read_text(
+            encoding="utf-8"
+        )
+        template = (
+            project_root / "templates" / "tracker" / "transaction_form.html"
+        ).read_text(encoding="utf-8")
+        self.assertNotIn(".form-card:hover", css)
+        self.assertNotIn(".form-card", javascript)
+        self.assertIn("transaction-form-card", template)
+        self.assertIn(".transaction-form-card:hover", redesign_css)
+        self.assertIn("transform: none !important", redesign_css)
+        for page_url in (
+            reverse("tracker:add_income"),
+            reverse("tracker:add_expense"),
+        ):
+            response = self.client.get(page_url)
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(
+                response,
+                'class="form-card transaction-form-card"',
+            )
+            self.assertContains(response, "redesign.css?v=2")

@@ -22,6 +22,7 @@ urlpatterns = [
     path("expense/add/", views.add_expense, name="add_expense"),
 
     path("transactions/", views.transactions, name="transactions"),
+    path("transactions/export/", views.export_transactions, name="export_transactions"),
 
     path("transactions/<int:pk>/edit/",
          views.edit_transaction,
@@ -59,5 +60,17 @@ path(
 path("cashly/", cashly_views.cashly_chat, name="cashly_chat"),
 path("cashly/api/", cashly_views.cashly_api, name="cashly_api"),
 path("cashly/api/history/", cashly_views.cashly_history, name="cashly_history"),
+path(
+    "cashly/documents/<int:document_id>/view/",
+    cashly_views.cashly_document_view,
+    name="cashly_document_view",
+),
+path(
+    "cashly/documents/<int:document_id>/download/",
+    cashly_views.cashly_document_download,
+    name="cashly_document_download",
+),
 path("cashly/api/clear/", cashly_views.cashly_clear, name="cashly_clear"),
+path("cashly/api/new/", cashly_views.cashly_new_chat, name="cashly_new_chat"),
+path("cashly/api/messages/<int:message_id>/delete/", cashly_views.cashly_delete_message, name="cashly_delete_message"),
 ]

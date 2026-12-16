@@ -49,6 +49,7 @@
                 <option value="jpg" {% if selected_file_type == "jpg" %}selected{% endif %}>JPG</option>
                 <option value="jpeg" {% if selected_file_type == "jpeg" %}selected{% endif %}>JPEG</option>
                 <option value="png" {% if selected_file_type == "png" %}selected{% endif %}>PNG</option>
+                <option value="webp" {% if selected_file_type == "webp" %}selected{% endif %}>WebP</option>
                 <option value="pdf" {% if selected_file_type == "pdf" %}selected{% endif %}>PDF</option>
             </select>
         </div>
@@ -67,7 +68,7 @@
         {% if transaction.receipt %}
             <div class="bill-preview">
                 {% with receipt_name=transaction.receipt.name|lower %}
-                    {% if receipt_name|slice:"-4:" == ".jpg" or receipt_name|slice:"-5:" == ".jpeg" or receipt_name|slice:"-4:" == ".png" %}
+                    {% if receipt_name|slice:"-4:" == ".jpg" or receipt_name|slice:"-5:" == ".jpeg" or receipt_name|slice:"-4:" == ".png" or receipt_name|slice:"-5:" == ".webp" %}
                         <img src="{% url 'tracker:receipt_view' transaction.pk %}" alt="{{ transaction.description }}">
                     {% elif receipt_name|slice:"-4:" == ".pdf" %}
                         <iframe src="{% url 'tracker:receipt_view' transaction.pk %}#toolbar=0" title="{{ transaction.description }}"></iframe>

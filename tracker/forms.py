@@ -154,6 +154,8 @@ class TransactionForm(forms.ModelForm):
             "date",
             "payment_method",
             "receipt",
+            "bill_date",
+            "due_date",
             "notes",
         ]
 
@@ -188,6 +190,16 @@ class TransactionForm(forms.ModelForm):
                 "accept": ".pdf,.jpg,.jpeg,.png,.webp",
             }),
 
+            "bill_date": forms.DateInput(attrs={
+                "class": "form-control",
+                "type": "date",
+            }),
+
+            "due_date": forms.DateInput(attrs={
+                "class": "form-control",
+                "type": "date",
+            }),
+
             "notes": forms.Textarea(attrs={
                 "class": "form-control",
                 "rows": 3,
@@ -204,6 +216,8 @@ class TransactionForm(forms.ModelForm):
             )
             if transaction_type != "expense":
                 self.fields.pop("receipt", None)
+                self.fields.pop("bill_date", None)
+                self.fields.pop("due_date", None)
 
     def clean_amount(self):
         amount = self.cleaned_data.get("amount")

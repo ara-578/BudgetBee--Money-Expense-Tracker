@@ -15,7 +15,7 @@
     </a>
 </div>
 
-<div class="form-card">
+<div class="form-card transaction-form-card">
 
     <div class="form-header
         {% if transaction_type == 'income' %}income-header{% else %}expense-header{% endif %}">
@@ -105,6 +105,19 @@
                     </p>
                 {% endif %}
             </div>
+
+            <div class="form-group">
+                <label for="{{ form.bill_date.id_for_label }}">Bill Date (if printed)</label>
+                {{ form.bill_date }}
+                {{ form.bill_date.errors }}
+            </div>
+
+            <div class="form-group">
+                <label for="{{ form.due_date.id_for_label }}">Payment Due Date (if shown)</label>
+                {{ form.due_date }}
+                {{ form.due_date.errors }}
+            </div>
+
         {% endif %}
 
         <div class="form-group">

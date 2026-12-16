@@ -1,0 +1,200 @@
+.cashly-roaming {
+    bottom: 18px;
+    height: 118px;
+    left: 18px;
+    pointer-events: none;
+    position: fixed;
+    width: 118px;
+    z-index: 120;
+}
+
+.cashly-roaming-robot {
+    bottom: 5px;
+    height: 96px;
+    left: 11px;
+    pointer-events: auto;
+    position: absolute;
+    transform-origin: 50% 88%;
+    width: 96px;
+}
+
+.cashly-roaming-robot img {
+    filter:
+        drop-shadow(0 10px 8px rgba(0, 0, 0, 0.34))
+        drop-shadow(0 0 8px rgba(94, 205, 153, 0.16));
+    height: 100%;
+    object-fit: contain;
+    position: relative;
+    width: 100%;
+    z-index: 2;
+}
+
+.cashly-roaming-glow {
+    background: radial-gradient(circle, rgba(104, 221, 169, 0.22), transparent 68%);
+    border-radius: 50%;
+    inset: 20%;
+    position: absolute;
+}
+
+.cashly-roaming-shadow {
+    background: rgba(0, 0, 0, 0.32);
+    border-radius: 50%;
+    bottom: 3px;
+    filter: blur(4px);
+    height: 7px;
+    left: 27%;
+    position: absolute;
+    width: 46%;
+    z-index: 1;
+}
+
+.cashly-roaming-speech {
+    background: rgba(9, 26, 19, 0.94);
+    border: 1px solid rgba(214, 181, 109, 0.34);
+    border-radius: 10px 10px 10px 3px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+    color: #f7f4e8;
+    font-size: 10px;
+    font-weight: 700;
+    left: 74px;
+    line-height: 1.25;
+    max-width: 126px;
+    opacity: 0;
+    padding: 6px 8px;
+    pointer-events: none;
+    position: absolute;
+    top: -1px;
+    transform: translateY(4px);
+    transition: opacity 220ms ease, transform 220ms ease;
+    white-space: normal;
+    z-index: 6;
+}
+
+.cashly-roaming.is-speaking .cashly-roaming-speech {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.cashly-roaming-controls {
+    bottom: -2px;
+    left: 2px;
+    pointer-events: auto;
+    position: absolute;
+    z-index: 8;
+}
+
+.cashly-roaming-controls button {
+    align-items: center;
+    background: rgba(12, 31, 23, 0.88);
+    border: 1px solid rgba(214, 181, 109, 0.28);
+    border-radius: 50%;
+    color: #f1d99a;
+    cursor: pointer;
+    display: flex;
+    font-size: 9px;
+    height: 24px;
+    justify-content: center;
+    padding: 0;
+    width: 24px;
+}
+
+.cashly-roaming-controls button:focus-visible {
+    outline: 2px solid #a8d8bc;
+    outline-offset: 2px;
+}
+
+.cashly-roaming-zzz {
+    color: #d7ead9;
+    font-family: "Sora", sans-serif;
+    font-size: 11px;
+    font-weight: 800;
+    opacity: 0;
+    position: absolute;
+    right: 8px;
+    top: 16px;
+    z-index: 5;
+}
+
+.cashly-roaming[data-activity="idle"] .cashly-roaming-robot {
+    animation: cashly-roaming-breathe 4s ease-in-out infinite;
+}
+
+.cashly-roaming[data-activity="running"] .cashly-roaming-robot {
+    animation: cashly-roaming-run 1.15s ease-in-out infinite;
+}
+
+.cashly-roaming[data-activity="exercise"] .cashly-roaming-robot {
+    animation: cashly-roaming-exercise 1.3s ease-in-out infinite;
+}
+
+.cashly-roaming[data-activity="dancing"] .cashly-roaming-robot {
+    animation: cashly-roaming-dance 1.2s ease-in-out infinite;
+}
+
+.cashly-roaming[data-activity="sleeping"] .cashly-roaming-robot {
+    animation: none;
+    transform: rotate(76deg) scale(0.82) translate(4px, 8px);
+}
+
+.cashly-roaming[data-activity="sleeping"] .cashly-roaming-zzz {
+    animation: cashly-roaming-zzz 2.2s ease-out infinite;
+}
+
+.cashly-roaming[data-activity="sleeping"] .zzz-two {
+    animation-delay: 0.8s;
+}
+
+.cashly-roaming[data-activity="celebrating"] .cashly-roaming-robot {
+    animation: cashly-roaming-celebrate 0.8s ease-in-out infinite;
+}
+
+.cashly-roaming.is-paused *,
+.cashly-roaming.is-paused *::before,
+.cashly-roaming.is-paused *::after {
+    animation-play-state: paused !important;
+}
+
+@keyframes cashly-roaming-breathe {
+    0%, 100% { transform: translateY(0) rotate(-1deg); }
+    50% { transform: translateY(-5px) rotate(1deg); }
+}
+
+@keyframes cashly-roaming-run {
+    0%, 100% { transform: translateX(-5px) rotate(-3deg) translateY(0); }
+    50% { transform: translateX(7px) rotate(3deg) translateY(-4px); }
+}
+
+@keyframes cashly-roaming-exercise {
+    0%, 100% { transform: scaleX(0.96) translateY(2px); }
+    45% { transform: scaleX(1.07) translateY(-8px); }
+}
+
+@keyframes cashly-roaming-dance {
+    0%, 100% { transform: translateX(-5px) rotate(-5deg); }
+    25% { transform: translateX(5px) rotate(5deg) translateY(-4px); }
+    50% { transform: translateX(6px) rotate(3deg); }
+    75% { transform: translateX(-5px) rotate(-6deg) translateY(-3px); }
+}
+
+@keyframes cashly-roaming-celebrate {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50% { transform: translateY(-10px) rotate(2deg) scale(1.03); }
+}
+
+@keyframes cashly-roaming-zzz {
+    0% { opacity: 0; transform: translate(0, 5px) scale(0.7); }
+    30% { opacity: 0.9; }
+    100% { opacity: 0; transform: translate(16px, -24px) scale(1.2); }
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+    .cashly-roaming {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .cashly-roaming {
+        display: none;
+    }
+}

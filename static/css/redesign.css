@@ -1,0 +1,1512 @@
+:root {
+    --finance-midnight: #090d0b;
+    --finance-deep: #10251d;
+    --finance-emerald: #174b35;
+    --finance-gold: #d6b56d;
+    --finance-soft-gold: #f1d99a;
+    --finance-mint: #a8d8bc;
+    --finance-warm: #f5f5f0;
+    --finance-ink: #f5f7f2;
+    --finance-muted: #b2beb5;
+    --finance-glass: rgba(16, 37, 29, 0.82);
+    --finance-glass-strong: rgba(11, 27, 20, 0.92);
+    --finance-border: rgba(214, 181, 109, 0.22);
+    --finance-shadow: 0 24px 70px rgba(0, 0, 0, 0.30);
+}
+
+/* =====================================
+   RESPONSIVE GLOBAL OVERRIDES
+   ===================================== */
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
+}
+
+img,
+canvas,
+svg,
+video,
+iframe {
+    max-width: 100%;
+}
+
+.main-content,
+.page-heading,
+.stats-grid,
+.filter-card,
+.table-card,
+.analytics-card,
+.analytics-summary-card,
+.analytics-panel,
+.budget-page,
+.savings-page,
+.profile-page,
+.bill-page,
+.cashly-page {
+    min-width: 0;
+}
+
+.topbar,
+.filter-form,
+.stats-grid,
+.monthly-grid,
+.heading-actions,
+.topbar-actions,
+.app-footer,
+.public-footer-inner,
+.site-header-inner {
+    min-width: 0;
+}
+
+@media (max-width: 1100px) {
+    .main-content {
+        padding: 22px;
+    }
+
+    .topbar-actions {
+        gap: 8px;
+    }
+
+    .topbar-badge {
+        display: none;
+    }
+
+    .stats-grid,
+    .monthly-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .filter-form,
+    .budget-filter,
+    .analytics-year-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .table-wrapper,
+    .analytics-chart,
+    .chart-panel,
+    .insight-grid {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+}
+
+@media (max-width: 800px) {
+    .app-layout {
+        display: block;
+    }
+
+    .main-content {
+        min-height: 100dvh;
+        padding: 16px;
+        width: 100%;
+    }
+
+    .sidebar,
+    .sidebar-collapsed .sidebar {
+        backdrop-filter: blur(20px);
+        bottom: 0;
+        height: 100dvh;
+        left: 0;
+        max-width: 280px;
+        overflow-y: auto;
+        position: fixed;
+        top: 0;
+        transform: translateX(0);
+        transition: transform 220ms ease, visibility 220ms ease;
+        visibility: visible;
+        width: min(280px, 86vw);
+        z-index: 1400;
+    }
+
+    .sidebar-collapsed .sidebar {
+        transform: translateX(-102%);
+        visibility: hidden;
+    }
+
+    .app-layout:not(.sidebar-collapsed)::after {
+        backdrop-filter: blur(3px);
+        background: rgba(3, 8, 6, 0.58);
+        content: "";
+        inset: 0;
+        position: fixed;
+        z-index: 1300;
+    }
+
+    .sidebar-collapsed .brand-copy,
+    .sidebar-collapsed .nav-label,
+    .sidebar-collapsed .nav-text,
+    .sidebar-collapsed .sidebar-bottom {
+        display: block;
+    }
+
+    .sidebar-collapsed .navigation {
+        display: flex;
+    }
+
+    .sidebar .navigation,
+    .sidebar-collapsed .navigation {
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+        padding: 0;
+    }
+
+    .sidebar-collapsed .nav-link {
+        justify-content: flex-start;
+    }
+
+    .sidebar-bottom {
+        display: block;
+        margin-top: 20px;
+    }
+
+    .nav-label {
+        display: block;
+    }
+
+    .topbar {
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 18px;
+        min-height: 64px;
+        padding: 10px 12px;
+        position: sticky;
+        top: 8px;
+        z-index: 100;
+    }
+
+    .topbar-title {
+        align-items: center;
+        display: flex;
+        min-width: 0;
+    }
+
+    .topbar-title > div {
+        min-width: 0;
+    }
+
+    .topbar-caption {
+        display: none;
+    }
+
+    .topbar h2 {
+        font-size: 16px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .topbar-actions {
+        align-items: center;
+        flex-wrap: nowrap;
+        margin-left: auto;
+    }
+
+    .topbar-link,
+    .topbar-badge {
+        display: none;
+    }
+
+    .topbar-action {
+        min-height: 42px;
+        padding: 8px 10px;
+    }
+
+    .navbar-profile-menu {
+        flex: 0 0 42px;
+    }
+
+    .navbar-profile-button,
+    .navbar-profile-avatar {
+        height: 42px;
+        width: 42px;
+    }
+
+    .navbar-profile-dropdown {
+        max-width: calc(100vw - 24px);
+        right: 0;
+    }
+
+    .page-heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .heading-actions {
+        flex: 1 1 100%;
+        width: 100%;
+    }
+
+    .stats-grid,
+    .monthly-grid,
+    .filter-form,
+    .budget-filter,
+    .analytics-year-form {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .table-card,
+    .filter-card,
+    .analytics-card,
+    .analytics-summary-card,
+    .analytics-panel,
+    .profile-card,
+    .profile-form-card,
+    .budget-summary-card,
+    .budget-panel,
+    .budget-category-card,
+    .savings-summary-card,
+    .savings-goal-card,
+    .bill-card,
+    .form-card {
+        border-radius: 16px;
+    }
+
+    .app-footer,
+    .public-footer-inner {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+
+    .site-header-inner {
+        align-items: center;
+        flex-wrap: wrap;
+    }
+
+    .global-nav {
+        gap: 6px;
+        overflow-x: auto;
+        padding: 4px 0;
+        width: 100%;
+    }
+
+    .global-nav a,
+    .global-nav button {
+        flex: 0 0 auto;
+        min-height: 42px;
+    }
+}
+
+@media (max-width: 576px) {
+    .main-content {
+        padding: 10px;
+    }
+
+    .topbar {
+        border-radius: 14px;
+        padding: 8px 9px;
+    }
+
+    .topbar h2 {
+        max-width: 150px;
+    }
+
+    .topbar-action {
+        font-size: 0;
+        height: 42px;
+        width: 42px;
+    }
+
+    .topbar-action::after {
+        content: "+";
+        font-size: 20px;
+        line-height: 1;
+    }
+
+    .theme-toggle {
+        height: 42px;
+        width: 42px;
+    }
+
+    .navbar-profile-button,
+    .navbar-profile-avatar {
+        height: 42px;
+        width: 42px;
+    }
+
+    .page-heading {
+        margin-bottom: 14px;
+    }
+
+    .page-heading h1 {
+        font-size: 30px;
+        overflow-wrap: anywhere;
+    }
+
+    .page-heading p {
+        font-size: 14px;
+    }
+
+    .heading-actions,
+    .filter-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .heading-actions .btn,
+    .filter-actions .btn,
+    .filter-actions a {
+        width: 100%;
+    }
+
+    .stats-grid,
+    .monthly-grid,
+    .filter-form,
+    .budget-filter,
+    .analytics-year-form {
+        grid-template-columns: 1fr;
+    }
+
+    .stat-card,
+    .profile-card,
+    .savings-goal-card,
+    .budget-category-card,
+    .bill-card {
+        min-width: 0;
+    }
+
+    .stat-card h2,
+    .goal-amounts strong,
+    .budget-summary-card strong {
+        overflow-wrap: anywhere;
+    }
+
+    .filter-card,
+    .table-card,
+    .analytics-card,
+    .analytics-summary-card,
+    .analytics-panel,
+    .form-card,
+    .profile-form-card,
+    .budget-form-card,
+    .savings-form-card {
+        padding: 12px;
+    }
+
+    .table-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .app-footer {
+        align-items: center;
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .public-footer-inner {
+        align-items: center;
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .public-footer-nav {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .cashly-widget {
+        right: 10px;
+        bottom: 10px;
+    }
+
+    .cashly-widget-panel {
+        bottom: 72px;
+        max-height: calc(100dvh - 86px);
+        right: 0;
+        width: calc(100vw - 20px);
+    }
+}
+
+@media (max-width: 380px) {
+    .topbar h2 {
+        max-width: 110px;
+    }
+
+    .topbar-action {
+        display: none;
+    }
+
+    .heading-actions,
+    .filter-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .cashly-widget-panel {
+        width: calc(100vw - 12px);
+    }
+
+    .public-nav-cta {
+        width: 100%;
+    }
+}
+
+html {
+    font-size: 16px;
+}
+
+body,
+button,
+input,
+select,
+textarea,
+.cashly-widget {
+    font-family: "DM Sans", "Segoe UI", sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4,
+.brand,
+.brand-copy,
+.page-heading,
+.profile-page,
+.cashly-page,
+.landing-hero,
+.monthly-glance,
+.analytics-page {
+    font-family: "Sora", "DM Sans", sans-serif;
+}
+
+body {
+    font-size: 16px;
+    line-height: 1.55;
+    background: var(--finance-midnight);
+    transition: background 280ms ease, color 280ms ease;
+}
+
+h1,
+.page-heading h1,
+.savings-heading h1,
+.profile-section-heading h1,
+.analytics-page-heading h1,
+.premium-hero h1 {
+    font-size: clamp(36px, 4.2vw, 44px);
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+}
+
+h2,
+.table-header h3,
+.analytics-heading h2,
+.profile-card h2,
+.profile-section-heading h2,
+.savings-section-title h2,
+.budget-section-heading h2 {
+    font-size: clamp(26px, 2.5vw, 30px);
+    line-height: 1.18;
+    letter-spacing: -0.035em;
+}
+
+h3,
+.profile-card h3,
+.stat-card h3,
+.bill-card h3,
+.budget-category-card h3,
+.savings-goal-card h3,
+.landing-feature-card h3,
+.analytics-panel h3 {
+    font-size: clamp(20px, 1.5vw, 22px);
+}
+
+p,
+small,
+label,
+.page-heading p,
+.stat-card > p,
+.profile-page p,
+.analytics-page p,
+.budget-page p,
+.savings-page p,
+.bill-card p {
+    font-size: 16px;
+}
+
+small,
+.eyebrow,
+.nav-label,
+.topbar-caption,
+.feature-index,
+.cashly-kicker,
+.cashly-profile-eyebrow,
+.cashly-message-time,
+.goal-progress-info,
+.bill-meta,
+.table-header span,
+.pagination,
+.profile-details dt {
+    font-size: 14px;
+}
+
+.nav-link,
+.nav-text,
+.topbar-link,
+.topbar-action,
+.topbar-badge,
+.global-nav a,
+.public-footer a,
+.btn,
+.button,
+.btn-primary,
+.btn-secondary,
+.action-edit,
+.action-delete,
+.badge,
+.profile-tabs a,
+.cashly-clear,
+.cashly-prompts button,
+.cashly-widget-prompts button {
+    font-size: 16px;
+}
+
+.form-group label,
+.filter-card label,
+.filter-field label,
+.profile-details dt,
+.analytics-year-form label,
+.budget-filter label {
+    font-size: 16px;
+}
+
+input,
+select,
+textarea,
+.form-control,
+.filter-card input,
+.filter-card select,
+.filter-field input,
+.filter-field select,
+.auth-field input,
+.auth-password-wrap input {
+    font-size: 17px;
+}
+
+.btn,
+.button,
+.btn-primary,
+.btn-secondary,
+.filter-actions .btn,
+.heading-actions .btn,
+.profile-actions .btn,
+.budget-form-actions button,
+.budget-form-actions a {
+    min-height: 48px;
+    padding: 11px 18px;
+}
+
+.main-content {
+    position: relative;
+    isolation: isolate;
+}
+
+.main-content::before,
+.marketing-site::before,
+.auth-page::before {
+    content: "";
+    pointer-events: none;
+    position: fixed;
+}
+
+:root[data-theme="dark"] body.dashboard-site {
+    background: #090d0b;
+}
+
+:root[data-theme="dark"] .main-content::before {
+    content: none;
+    display: none;
+    background: none;
+}
+
+:root[data-theme="dark"] body[data-page="transactions"] .main-content::before,
+:root[data-theme="dark"] body[data-page="bills_receipts"] .main-content::before {
+    content: none;
+    display: none;
+    background: none;
+}
+
+:root[data-theme="dark"] body[data-page="analytics"] .main-content::before,
+:root[data-theme="dark"] body[data-page="home"] .main-content::before {
+    content: none;
+    display: none;
+    background: none;
+}
+
+:root[data-theme="dark"] body[data-page="savings_goals"] .main-content::before,
+:root[data-theme="dark"] body[data-page="add_savings_goal"] .main-content::before {
+    content: none;
+    display: none;
+    background: none;
+}
+
+:root[data-theme="light"] body.dashboard-site {
+    background: #f5f5f0;
+    color: #18372a;
+}
+
+:root[data-theme="light"] .main-content::before {
+    content: none;
+    display: none;
+    background: none;
+}
+
+.sidebar,
+.topbar,
+.stat-card,
+.analytics-card,
+.analytics-summary-card,
+.analytics-panel,
+.table-card,
+.filter-card,
+.form-card,
+.delete-card,
+.profile-card,
+.profile-form-card,
+.profile-delete-card,
+.profile-hero,
+.budget-summary-card,
+.budget-panel,
+.budget-category-card,
+.budget-form-card,
+.budget-delete-card,
+.savings-summary-card,
+.savings-goal-card,
+.savings-form-card,
+.savings-empty,
+.insight-summary,
+.insight-card,
+.bill-card,
+.cashly-profile,
+.cashly-chat,
+.navbar-profile-dropdown,
+.messages .message,
+.monthly-glance,
+.landing-feature-card,
+.landing-tool-card,
+.showcase-note,
+.landing-closing,
+.auth-card {
+    border: 1px solid var(--finance-border);
+    background:
+        linear-gradient(145deg, rgba(168, 216, 188, 0.07), transparent 38%),
+        var(--finance-glass);
+    box-shadow: var(--finance-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+:root[data-theme="light"] .sidebar,
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .stat-card,
+:root[data-theme="light"] .analytics-card,
+:root[data-theme="light"] .analytics-summary-card,
+:root[data-theme="light"] .analytics-panel,
+:root[data-theme="light"] .table-card,
+:root[data-theme="light"] .filter-card,
+:root[data-theme="light"] .form-card,
+:root[data-theme="light"] .delete-card,
+:root[data-theme="light"] .profile-card,
+:root[data-theme="light"] .profile-form-card,
+:root[data-theme="light"] .profile-delete-card,
+:root[data-theme="light"] .profile-hero,
+:root[data-theme="light"] .budget-summary-card,
+:root[data-theme="light"] .budget-panel,
+:root[data-theme="light"] .budget-category-card,
+:root[data-theme="light"] .budget-form-card,
+:root[data-theme="light"] .budget-delete-card,
+:root[data-theme="light"] .savings-summary-card,
+:root[data-theme="light"] .savings-goal-card,
+:root[data-theme="light"] .savings-form-card,
+:root[data-theme="light"] .savings-empty,
+:root[data-theme="light"] .insight-summary,
+:root[data-theme="light"] .insight-card,
+:root[data-theme="light"] .bill-card,
+:root[data-theme="light"] .cashly-profile,
+:root[data-theme="light"] .cashly-chat,
+:root[data-theme="light"] .navbar-profile-dropdown,
+:root[data-theme="light"] .messages .message,
+:root[data-theme="light"] .monthly-glance,
+:root[data-theme="light"] .landing-feature-card,
+:root[data-theme="light"] .landing-tool-card,
+:root[data-theme="light"] .showcase-note,
+:root[data-theme="light"] .landing-closing,
+:root[data-theme="light"] .auth-card {
+    color: #18372a;
+    border-color: rgba(23, 75, 53, 0.16);
+    background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(238, 246, 240, 0.88));
+}
+
+.stat-card,
+.analytics-summary-card,
+.analytics-panel,
+.budget-summary-card,
+.budget-category-card,
+.savings-goal-card,
+.bill-card,
+.insight-card,
+.landing-feature-card,
+.landing-tool-card,
+.showcase-note,
+.profile-card,
+.profile-form-card,
+.auth-card {
+    transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.stat-card:hover,
+.analytics-summary-card:hover,
+.analytics-panel:hover,
+.budget-category-card:hover,
+.savings-goal-card:hover,
+.bill-card:hover,
+.insight-card:hover,
+.landing-feature-card:hover,
+.landing-tool-card:hover,
+.profile-card:hover {
+    transform: translateY(-5px);
+    border-color: rgba(241, 217, 154, 0.48);
+    box-shadow: 0 28px 76px rgba(0, 0, 0, 0.28);
+}
+
+.stat-card h2,
+.stat-value,
+.profile-stat strong,
+.goal-amounts strong,
+.budget-summary-card strong,
+.budget-summary-card h2,
+.savings-summary-card h2,
+.analytics-card-value,
+.bill-card-heading strong,
+.transaction-table .amount-income,
+.transaction-table .amount-expense,
+.cashly-tx-amount {
+    font-family: "DM Sans", "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-card h2,
+.stat-value,
+.profile-stat strong,
+.budget-summary-card h2,
+.savings-summary-card h2,
+.analytics-card-value {
+    font-size: clamp(28px, 3vw, 36px);
+}
+
+.transaction-table th {
+    font-size: 16px;
+    text-transform: none;
+}
+
+.transaction-table td,
+.description-cell strong,
+.description-cell small,
+.transaction-table .amount-income,
+.transaction-table .amount-expense,
+.action-edit,
+.action-delete,
+.badge,
+.filter-card label,
+.filter-field label,
+.filter-card input,
+.filter-card select,
+.filter-field input,
+.filter-field select,
+.bill-meta {
+    font-size: 16px;
+}
+
+.transaction-table td {
+    padding-top: 18px;
+    padding-bottom: 18px;
+}
+
+.transaction-table .amount-income,
+.transaction-table .amount-expense {
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.action-edit,
+.action-delete,
+.bill-actions a,
+.bill-actions button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+}
+
+.theme-toggle {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--finance-border);
+    background: rgba(214, 181, 109, 0.08);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+    border-color: var(--finance-soft-gold);
+    box-shadow: 0 0 0 4px rgba(214, 181, 109, 0.10), 0 14px 28px rgba(0, 0, 0, 0.22);
+}
+
+.theme-toggle [data-theme-label] {
+    display: none;
+}
+
+.main-content::after,
+.cashly-page::before,
+.savings-page::before,
+.analytics-page::before {
+    content: "₹";
+    position: fixed;
+    right: 6%;
+    bottom: 8%;
+    z-index: -1;
+    width: 82px;
+    height: 82px;
+    display: grid;
+    place-items: center;
+    border: 2px solid rgba(255, 237, 175, 0.58);
+    border-radius: 50%;
+    color: rgba(91, 61, 18, 0.88);
+    font-family: "Sora", sans-serif;
+    font-size: 34px;
+    font-weight: 800;
+    background:
+        radial-gradient(circle at 32% 24%, #fff5bd 0 8%, #f1cf76 20%, #be8429 62%, #75501a 100%);
+    box-shadow:
+        inset 0 0 0 7px rgba(111, 69, 17, 0.16),
+        0 18px 38px rgba(0, 0, 0, 0.38),
+        0 0 26px rgba(214, 181, 109, 0.24);
+    opacity: 0.48;
+    animation: financeCoinFloat 8s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.cashly-page::before,
+.savings-page::before,
+.analytics-page::before {
+    position: absolute;
+    opacity: 0.28;
+}
+
+.cashly-bubble,
+.cashly-widget-bubble,
+.cashly-rich-text,
+.cashly-widget-message-content {
+    font-size: 17px;
+    line-height: 1.65;
+}
+
+.cashly-composer input,
+.cashly-widget-composer input {
+    min-height: 52px;
+    font-size: 18px;
+}
+
+.cashly-composer button,
+.cashly-widget-composer button {
+    width: 50px;
+    height: 50px;
+}
+
+.cashly-prompts button,
+.cashly-widget-prompts button {
+    min-height: 44px;
+}
+
+.cashly-message,
+.cashly-widget-message {
+    animation: financeMessageIn 320ms ease both;
+}
+
+.cashly-bubble,
+.cashly-widget-bubble,
+.navbar-profile-dropdown,
+.profile-nav-dropdown {
+    border: 1px solid var(--finance-border);
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.24);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.cashly-messages,
+.cashly-widget-messages {
+    background:
+        linear-gradient(135deg, rgba(16, 37, 29, 0.34), transparent),
+        radial-gradient(circle at 78% 18%, rgba(214, 181, 109, 0.08), transparent 20%);
+}
+
+.landing-feature-card,
+.landing-tool-card,
+.showcase-note,
+.monthly-glance,
+.landing-closing {
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+.landing-hero .hero-background img {
+    filter: brightness(0.52) saturate(0.88) contrast(1.08);
+}
+
+.auth-site {
+    background:
+        linear-gradient(135deg, rgba(7, 16, 13, 0.86), rgba(6, 9, 8, 0.94)),
+        url("/static/images/budgetbee-banking.jpg") center / cover fixed no-repeat;
+}
+
+:root[data-theme="light"] .auth-site {
+    background:
+        linear-gradient(135deg, rgba(245, 245, 240, 0.88), rgba(232, 241, 235, 0.91)),
+        url("/static/images/budgetbee-banking.jpg") center / cover fixed no-repeat;
+}
+
+.auth-card {
+    max-width: 520px;
+}
+
+.auth-card h1 {
+    font-size: clamp(36px, 5vw, 44px);
+}
+
+.auth-description,
+.auth-field label,
+.auth-field input,
+.auth-password-wrap input,
+.auth-submit,
+.auth-switch {
+    font-size: 16px;
+}
+
+.auth-field input,
+.auth-password-wrap input {
+    min-height: 54px;
+}
+
+.auth-submit {
+    min-height: 56px;
+}
+
+.messages .message {
+    font-size: 16px;
+    animation: financeMessageIn 280ms ease both;
+}
+
+.progress,
+.budget-progress-track,
+.goal-progress-track,
+.cashly-chart-track {
+    height: 12px;
+    overflow: hidden;
+}
+
+.ui-motion-ready [data-reveal] {
+    opacity: 0;
+    transform: translateY(18px);
+}
+
+.ui-motion-ready [data-reveal].is-visible {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 500ms ease, transform 600ms cubic-bezier(.2,.75,.25,1);
+}
+
+@keyframes financeCoinFloat {
+    0%, 100% { transform: translate3d(0, 0, 0) rotateY(-8deg) rotateZ(-2deg); }
+    50% { transform: translate3d(-8px, -18px, 0) rotateY(180deg) rotateZ(3deg); }
+}
+
+@keyframes financeMessageIn {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 1050px) {
+    :root[data-theme="dark"] .main-content::before,
+    :root[data-theme="light"] .main-content::before {
+        inset: 0;
+    }
+}
+
+@media (max-width: 700px) {
+    h1,
+    .page-heading h1,
+    .savings-heading h1,
+    .profile-section-heading h1,
+    .analytics-page-heading h1,
+    .premium-hero h1,
+    .auth-card h1 {
+        font-size: 34px;
+    }
+
+    h2 {
+        font-size: 25px;
+    }
+
+    h3 {
+        font-size: 20px;
+    }
+
+    .main-content::after,
+    .cashly-page::before,
+    .savings-page::before,
+    .analytics-page::before {
+        width: 62px;
+        height: 62px;
+        font-size: 26px;
+        opacity: 0.28;
+    }
+
+    .transaction-table th,
+    .transaction-table td,
+    .description-cell small,
+    .bill-meta {
+        font-size: 15px;
+    }
+
+    .transaction-table .amount-income,
+    .transaction-table .amount-expense {
+        font-size: 18px;
+    }
+
+    .cashly-bubble,
+    .cashly-widget-bubble {
+        max-width: 88%;
+        font-size: 17px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+
+/* Dashboard pages intentionally use solid theme backgrounds only. */
+.dashboard-site,
+.dashboard-site .main-content,
+.dashboard-site .app-layout {
+    background-image: none !important;
+}
+
+.dashboard-site .main-content::before,
+.dashboard-site .main-content::after {
+    content: none !important;
+    display: none !important;
+    background: none !important;
+    background-image: none !important;
+}
+
+/* Dashboard decoration: no background coin */
+.dashboard-site .main-content::after {
+    content: none;
+    display: none;
+}
+
+/* Premium transaction layout */
+html,
+body,
+.app-layout,
+.main-content,
+.table-card,
+.table-wrapper,
+.transaction-desktop-table,
+.transaction-table {
+    max-width: 100%;
+}
+
+html,
+body {
+    overflow-x: hidden;
+}
+
+.main-content,
+.table-card,
+.table-wrapper,
+.filter-card,
+.form-card,
+.analytics-card,
+.profile-card,
+.budget-panel,
+.savings-goal-card,
+.cashly-chat,
+.cashly-workspace {
+    min-width: 0;
+}
+
+.transaction-desktop-table {
+    overflow-x: hidden;
+}
+
+.transaction-table {
+    table-layout: fixed;
+    width: 100%;
+    white-space: normal;
+}
+
+.transaction-table .column-date { width: 11%; }
+.transaction-table .column-description { width: 23%; }
+.transaction-table .column-category { width: 14%; }
+.transaction-table .column-type { width: 9%; }
+.transaction-table .column-payment { width: 13%; }
+.transaction-table .column-amount { width: 14%; }
+.transaction-table .column-actions { width: 16%; }
+
+.main-content .transaction-form-card,
+.main-content .transaction-form-card:hover,
+.main-content .transaction-form-card.tilt-card,
+.main-content .transaction-form-card.tilt-card:hover,
+.ui-motion-ready .transaction-form-card[data-reveal],
+.ui-motion-ready .transaction-form-card[data-reveal].is-visible {
+    animation: none !important;
+    rotate: none !important;
+    scale: none !important;
+    transform: none !important;
+    transition: none !important;
+    translate: none !important;
+}
+
+.transaction-table th,
+.transaction-table td {
+    vertical-align: middle;
+}
+
+.transaction-table th {
+    height: 54px;
+    padding: 14px 12px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.transaction-table td {
+    height: 76px;
+    padding: 14px 12px;
+    overflow-wrap: anywhere;
+}
+
+.transaction-table .description-cell strong,
+.transaction-table .description-cell small {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.transaction-table .description-cell strong {
+    line-height: 1.35;
+}
+
+.transaction-table .category-badge,
+.transaction-table .badge {
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    padding: 7px 9px;
+    text-align: center;
+}
+
+.transaction-table .category-badge {
+    background: rgba(168, 216, 188, 0.12);
+    border: 1px solid rgba(168, 216, 188, 0.18);
+}
+
+.transaction-table .amount-income,
+.transaction-table .amount-expense {
+    white-space: nowrap;
+}
+
+.transaction-table .action-cell {
+    min-width: 0;
+}
+
+.action-cell {
+    display: table-cell;
+}
+
+.action-cell .action-edit,
+.action-cell .action-delete {
+    min-width: 44px;
+    min-height: 44px;
+    margin: 3px;
+    padding: 8px 9px;
+}
+
+.action-edit svg,
+.action-delete svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.transaction-mobile-list {
+    display: none;
+}
+
+/* Cashly document attachments */
+.cashly-composer {
+    flex-wrap: wrap;
+}
+.cashly-composer.is-dragging {
+    border-color: rgba(241, 217, 154, 0.72);
+    box-shadow: 0 0 0 3px rgba(214, 181, 109, 0.10);
+}
+.cashly-attachment-previews {
+    display: flex;
+    flex: 1 0 100%;
+    gap: 8px;
+    order: -1;
+    overflow-x: auto;
+    padding: 0 6px 8px;
+}
+.cashly-attachment-preview {
+    align-items: center;
+    background: rgba(10, 18, 14, 0.82);
+    border: 1px solid rgba(214, 181, 109, 0.22);
+    border-radius: 12px;
+    display: flex;
+    min-width: 230px;
+    max-width: 280px;
+    padding: 7px;
+}
+.cashly-attachment-preview img {
+    width: 42px;
+    height: 42px;
+    border-radius: 8px;
+    object-fit: cover;
+}
+.cashly-file-badge {
+    align-items: center;
+    background: linear-gradient(145deg, #d6b56d, #8f702f);
+    border-radius: 8px;
+    color: #10150f;
+    display: flex;
+    font-size: 10px;
+    font-weight: 800;
+    height: 42px;
+    justify-content: center;
+    width: 42px;
+}
+.cashly-file-details {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    padding: 0 8px;
+}
+.cashly-file-details strong,
+.cashly-file-details small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cashly-file-details small {
+    color: var(--finance-muted);
+}
+.cashly-attachment-preview button {
+    background: transparent;
+    border: 0;
+    color: var(--finance-muted);
+    cursor: pointer;
+    font-size: 18px;
+}
+
+@media (max-width: 991px) and (min-width: 761px) {
+    .main-content {
+        padding: 20px;
+    }
+
+    .transaction-desktop-table {
+        overflow-x: auto;
+    }
+
+    .transaction-table {
+        min-width: 730px;
+    }
+
+    .transaction-table th,
+    .transaction-table td {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    .action-cell .action-edit,
+    .action-cell .action-delete {
+        min-width: 42px;
+        padding: 8px;
+    }
+
+    .action-cell .action-edit span,
+    .action-cell .action-delete span {
+        display: none;
+    }
+
+    .filter-form,
+    .stats-grid,
+    .monthly-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    .table-wrapper.transaction-desktop-table {
+        display: none;
+    }
+    .transaction-mobile-list {
+        display: grid;
+        gap: 12px;
+        padding: 12px;
+    }
+    .transaction-mobile-card {
+        border: 1px solid var(--finance-border);
+        border-radius: 16px;
+        background: var(--finance-glass);
+        padding: 14px;
+        min-width: 0;
+    }
+    .transaction-mobile-card header,
+    .transaction-mobile-card footer {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .transaction-mobile-card header {
+        justify-content: space-between;
+    }
+    .transaction-mobile-card footer {
+        justify-content: flex-end;
+        border-top: 1px solid var(--finance-border);
+        padding-top: 12px;
+    }
+    .transaction-mobile-card strong.description {
+        display: block;
+        margin: 10px 0 6px;
+        overflow-wrap: anywhere;
+    }
+    .transaction-mobile-card dl {
+        display: grid;
+        gap: 6px;
+        grid-template-columns: 1fr 1fr;
+        margin: 10px 0;
+    }
+    .transaction-mobile-card dt {
+        color: var(--finance-muted);
+        font-size: 12px;
+    }
+    .transaction-mobile-card dd {
+        margin: 0;
+    }
+    .transaction-mobile-details {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+    .transaction-mobile-details summary {
+        cursor: pointer;
+        color: var(--finance-gold);
+        font-weight: 700;
+        min-height: 44px;
+        padding: 12px 0;
+    }
+    .transaction-mobile-details p {
+        margin: 0 0 8px;
+        overflow-wrap: anywhere;
+    }
+    .transaction-mobile-card .action-edit,
+    .transaction-mobile-card .action-delete {
+        min-height: 44px;
+        flex: 1 1 110px;
+    }
+    .cashly-attachment-preview {
+        min-width: 210px;
+    }
+}
+
+@media (max-width: 576px) {
+    .main-content {
+        width: 100%;
+        padding: 12px;
+    }
+
+    .page-heading,
+    .heading-actions,
+    .topbar-actions,
+    .filter-actions {
+        width: 100%;
+    }
+
+    .heading-actions,
+    .filter-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .heading-actions .btn,
+    .filter-actions .btn,
+    .filter-actions a {
+        width: 100%;
+    }
+
+    .filter-form {
+        grid-template-columns: 1fr;
+    }
+
+    .stats-grid,
+    .monthly-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .transaction-mobile-card dl {
+        grid-template-columns: 1fr;
+    }
+
+    .table-header {
+        align-items: flex-start;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 16px;
+    }
+
+    .pagination {
+        align-items: stretch;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .pagination a,
+    .pagination span {
+        max-width: 100%;
+    }
+
+    img,
+    canvas,
+    svg,
+    iframe {
+        max-width: 100%;
+    }
+}

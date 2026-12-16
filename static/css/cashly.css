@@ -391,21 +391,26 @@
     overflow: hidden;
     pointer-events: none;
     position: absolute;
-    z-index: -1;
+    z-index: 0;
 }
 
 .cashly-coin-field span {
-    animation: cashly-coin-drift 8s ease-in-out infinite;
+    animation: cashly-coin-spin-3d 9s ease-in-out infinite;
     background:
         radial-gradient(circle at 32% 28%, #fff3bd 0 8%, #f5d875 20%, #dda934 65%, #95631d 100%);
     border: 1px solid rgba(255, 230, 160, 0.75);
     border-radius: 50%;
-    box-shadow: 0 0 12px rgba(223, 194, 123, 0.24), inset 0 0 4px rgba(255, 248, 213, 0.6);
+    box-shadow: 0 0 14px rgba(223, 194, 123, 0.28), inset 0 0 4px rgba(255, 248, 213, 0.6);
     height: 22px;
-    opacity: 0.38;
+    opacity: 0.34;
     position: absolute;
+    transform-style: preserve-3d;
     width: 22px;
 }
+.cashly-coin-field span:nth-of-type(2) { width: 16px; height: 16px; animation-duration: 11s; opacity: 0.25; }
+.cashly-coin-field span:nth-of-type(3) { width: 26px; height: 26px; animation-duration: 13s; opacity: 0.3; }
+.cashly-coin-field span:nth-of-type(4) { width: 18px; height: 18px; animation-duration: 8.5s; opacity: 0.28; }
+.cashly-coin-field span:nth-of-type(5) { width: 20px; height: 20px; animation-duration: 10.5s; opacity: 0.26; }
 
 .cashly-coin-field span::before {
     align-items: center;
@@ -526,7 +531,16 @@
     animation: cashly-appear 180ms ease-out both;
     display: flex;
     gap: 9px;
-    max-width: min(88%, 680px);
+    max-width: min(84%, 680px);
+    position: relative;
+    width: fit-content;
+    z-index: 2;
+}
+
+.cashly-message.is-deleting {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+    transition: opacity 160ms ease, transform 160ms ease;
 }
 
 .cashly-message-avatar {
@@ -537,12 +551,19 @@
 }
 
 .cashly-message-content {
+    display: flex;
+    flex-direction: column;
+    max-width: 100%;
     min-width: 0;
 }
 
 .user-row {
     align-self: flex-end;
     flex-direction: row-reverse;
+}
+
+.user-row .cashly-message-content {
+    align-items: flex-end;
 }
 
 .cashly-message-name,
@@ -557,16 +578,30 @@
     text-align: right;
 }
 
+.cashly-bubble-wrap {
+    align-items: flex-start;
+    display: flex;
+    gap: 6px;
+    max-width: 100%;
+    position: relative;
+}
+
+.user-row .cashly-bubble-wrap {
+    flex-direction: row-reverse;
+}
+
 .cashly-bubble {
     background: var(--cashly-panel-raised);
     border: 1px solid rgba(209, 224, 211, 0.08);
     border-radius: 15px 15px 15px 4px;
     color: var(--cashly-ink);
-    font-size: 0.84rem;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
+    font-size: 0.86rem;
+    line-height: 1.65;
+    max-width: 100%;
+    overflow-wrap: break-word;
     padding: 12px 15px;
     white-space: pre-wrap;
+    word-break: normal;
 }
 
 .cashly-rich-text h3 {
@@ -995,6 +1030,7 @@
     .cashly-profile,
     .cashly-chat,
     .cashly-message,
+    .cashly-welcome-mascot img,
     .cashly-typing span {
         animation: none !important;
         transition: none !important;
@@ -1183,4 +1219,1015 @@
     color: var(--cashly-gold);
     font-size: 0.68rem;
     padding: 2px 9px;
+}
+
+/* =====================================
+   CASHLY V3 – HEADER, 3D COINS, MENUS, QUICK ACTIONS, MODAL
+   ===================================== */
+@keyframes cashly-coin-spin-3d {
+    0%, 100% {
+        transform: translate3d(0, 0, 0) rotateY(0deg) rotateZ(-6deg);
+    }
+    50% {
+        transform: translate3d(6px, -14px, 0) rotateY(180deg) rotateZ(6deg);
+    }
+}
+
+.cashly-heading-actions {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.cashly-receipt-link {
+    border: 1px solid rgba(223, 194, 123, 0.28);
+    border-radius: 999px;
+    color: var(--cashly-gold);
+    font-size: 0.78rem;
+    padding: 9px 14px;
+    transition: background 160ms ease, border-color 160ms ease;
+}
+
+.cashly-receipt-link:hover {
+    background: rgba(223, 194, 123, 0.1);
+    border-color: rgba(223, 194, 123, 0.55);
+}
+
+.cashly-header-controls {
+    align-items: center;
+    display: flex;
+    gap: 6px;
+}
+
+.cashly-icon-btn {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--cashly-line);
+    border-radius: 10px;
+    color: var(--cashly-muted);
+    cursor: pointer;
+    display: inline-flex;
+    height: 34px;
+    justify-content: center;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+    width: 34px;
+}
+
+.cashly-icon-btn svg {
+    fill: none;
+    height: 16px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    width: 16px;
+}
+
+.cashly-icon-btn:hover,
+.cashly-icon-btn:focus-visible {
+    background: rgba(139, 209, 164, 0.12);
+    border-color: rgba(139, 209, 164, 0.45);
+    color: var(--cashly-ink);
+    outline: none;
+}
+
+.cashly-more-wrap {
+    position: relative;
+}
+
+.cashly-more-menu,
+.cashly-msg-menu {
+    backdrop-filter: blur(14px);
+    background: rgba(16, 25, 21, 0.96);
+    border: 1px solid rgba(223, 194, 123, 0.28);
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    display: flex;
+    flex-direction: column;
+    min-width: 170px;
+    padding: 5px;
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 30;
+}
+
+.cashly-more-menu[hidden],
+.cashly-msg-menu[hidden],
+.cashly-search-bar[hidden],
+.cashly-file-preview[hidden],
+.cashly-modal-backdrop[hidden],
+.cashly-toast[hidden] {
+    display: none !important;
+}
+
+.cashly-more-menu button,
+.cashly-msg-menu button {
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    color: var(--cashly-ink);
+    cursor: pointer;
+    font-size: 0.78rem;
+    padding: 8px 11px;
+    text-align: left;
+    transition: background 140ms ease;
+}
+
+.cashly-more-menu button:hover,
+.cashly-msg-menu button:hover {
+    background: rgba(139, 209, 164, 0.14);
+}
+
+.cashly-msg-menu button.is-danger {
+    color: #ff8e9d;
+}
+
+.cashly-msg-menu button.is-danger:hover {
+    background: rgba(255, 102, 122, 0.16);
+}
+
+.cashly-search-bar {
+    align-items: center;
+    background: rgba(14, 22, 18, 0.9);
+    border-bottom: 1px solid var(--cashly-line);
+    display: flex;
+    gap: 8px;
+    padding: 9px 16px;
+}
+
+.cashly-search-bar input {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--cashly-line);
+    border-radius: 999px;
+    color: var(--cashly-ink);
+    flex: 1;
+    font-size: 0.8rem;
+    padding: 7px 14px;
+}
+
+.cashly-search-bar button {
+    background: transparent;
+    border: 1px solid var(--cashly-line);
+    border-radius: 999px;
+    color: var(--cashly-muted);
+    cursor: pointer;
+    font-size: 0.74rem;
+    padding: 6px 12px;
+}
+
+.cashly-msg-menu-wrap {
+    flex-shrink: 0;
+    opacity: 0;
+    position: relative;
+    transition: opacity 150ms ease;
+}
+
+.cashly-message:hover .cashly-msg-menu-wrap,
+.cashly-message:focus-within .cashly-msg-menu-wrap,
+.cashly-msg-menu-wrap.is-open {
+    opacity: 1;
+}
+
+@media (hover: none) {
+    .cashly-msg-menu-wrap {
+        opacity: 1;
+    }
+}
+
+.cashly-msg-menu-btn {
+    align-items: center;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(209, 224, 211, 0.12);
+    border-radius: 8px;
+    color: var(--cashly-muted);
+    cursor: pointer;
+    display: inline-flex;
+    font-size: 0.95rem;
+    height: 26px;
+    justify-content: center;
+    line-height: 1;
+    width: 26px;
+}
+
+.cashly-msg-menu-btn:hover {
+    background: rgba(223, 194, 123, 0.14);
+    color: var(--cashly-gold);
+}
+
+.cashly-msg-attachment {
+    color: var(--cashly-gold);
+    font-size: 0.72rem;
+    margin-top: 4px;
+}
+
+.cashly-prompts {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    max-height: 144px;
+    overflow-y: auto;
+    padding: 10px clamp(14px, 3vw, 24px) 12px;
+}
+
+.cashly-qa-card {
+    align-items: center;
+    background: rgba(23, 35, 29, 0.75);
+    border: 1px solid rgba(139, 209, 164, 0.18);
+    border-radius: 12px !important;
+    color: var(--cashly-ink) !important;
+    display: flex;
+    gap: 9px;
+    padding: 8px 10px !important;
+    text-align: left;
+    transition: border-color 150ms ease, background 150ms ease;
+    animation: none !important;
+    transform: none !important;
+}
+
+.cashly-qa-card:hover {
+    background: rgba(33, 52, 42, 0.92) !important;
+    border-color: rgba(223, 194, 123, 0.48) !important;
+    transform: none !important;
+}
+
+.cashly-qa-card .qa-icon {
+    align-items: center;
+    background: rgba(223, 194, 123, 0.14);
+    border-radius: 8px;
+    color: var(--cashly-gold);
+    display: inline-flex;
+    flex-shrink: 0;
+    font-size: 0.86rem;
+    height: 28px;
+    justify-content: center;
+    width: 28px;
+}
+
+.cashly-qa-card .qa-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.cashly-qa-card .qa-text strong {
+    font-size: 0.73rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.cashly-qa-card .qa-text small {
+    color: var(--cashly-muted);
+    font-size: 0.63rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cashly-uploaded-list {
+    display: grid;
+    gap: 8px;
+    margin-top: 8px;
+    max-width: 420px;
+}
+
+.cashly-uploaded-card {
+    background: rgba(223, 194, 123, 0.06);
+    border: 1px solid rgba(223, 194, 123, 0.22);
+    border-radius: 12px;
+    display: grid;
+    gap: 7px;
+    overflow: hidden;
+    padding: 8px;
+}
+
+.cashly-uploaded-preview {
+    align-items: center;
+    background: rgba(7, 13, 10, 0.7);
+    border-radius: 8px;
+    display: flex;
+    justify-content: center;
+    min-height: 110px;
+    overflow: hidden;
+}
+
+.cashly-uploaded-preview img {
+    max-height: 260px;
+    max-width: 100%;
+    object-fit: contain;
+}
+
+.cashly-uploaded-preview iframe {
+    border: 0;
+    height: 260px;
+    width: 100%;
+}
+
+.cashly-uploaded-details {
+    display: grid;
+    gap: 2px;
+}
+
+.cashly-uploaded-details strong {
+    overflow-wrap: anywhere;
+}
+
+.cashly-uploaded-details span,
+.cashly-uploaded-actions {
+    color: var(--cashly-muted);
+    font-size: 0.72rem;
+}
+
+.cashly-uploaded-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.cashly-uploaded-actions a {
+    color: var(--cashly-gold);
+    font-weight: 700;
+}
+
+.cashly-file-preview {
+    align-items: center;
+    background: rgba(223, 194, 123, 0.1);
+    border: 1px solid rgba(223, 194, 123, 0.35);
+    border-radius: 10px;
+    color: var(--cashly-gold);
+    display: flex;
+    font-size: 0.78rem;
+    gap: 8px;
+    justify-content: space-between;
+    margin: 0 clamp(14px, 3vw, 24px) 8px;
+    padding: 6px 12px;
+}
+
+.cashly-file-preview button {
+    background: transparent;
+    border: 0;
+    color: var(--cashly-ink);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.cashly-upload-progress {
+    align-items: center;
+    background: rgba(223, 194, 123, 0.07);
+    border: 1px solid rgba(223, 194, 123, 0.22);
+    border-radius: 10px;
+    color: var(--cashly-gold);
+    display: grid;
+    font-size: 0.72rem;
+    gap: 5px;
+    margin: 0 clamp(14px, 3vw, 24px) 8px;
+    padding: 7px 10px;
+}
+
+.cashly-upload-progress[hidden] {
+    display: none;
+}
+
+.cashly-upload-progress progress {
+    accent-color: var(--cashly-gold);
+    height: 6px;
+    width: 100%;
+}
+
+.cashly-composer textarea {
+    background: transparent;
+    border: 0;
+    color: var(--cashly-ink);
+    flex: 1;
+    font: inherit;
+    font-size: 0.88rem;
+    line-height: 1.45;
+    max-height: 110px;
+    min-width: 0;
+    outline: none;
+    resize: none;
+}
+
+.cashly-voice-btn {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--cashly-muted);
+    cursor: pointer;
+    display: inline-flex;
+    height: 34px;
+    justify-content: center;
+    width: 34px;
+}
+
+.cashly-voice-btn svg {
+    fill: none;
+    height: 17px;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    width: 17px;
+}
+
+.cashly-voice-btn.is-listening,
+.cashly-voice-btn.is-recording {
+    color: #ff8e9d;
+    animation: cashlyVoicePulse 1.1s ease-in-out infinite;
+}
+
+.cashly-voice-cancel {
+    align-items: center;
+    background: rgba(255, 102, 122, 0.12);
+    border: 1px solid rgba(255, 102, 122, 0.32);
+    border-radius: 50%;
+    color: #ff9aa8;
+    display: inline-flex;
+    flex: 0 0 30px;
+    height: 30px;
+    justify-content: center;
+    padding: 0;
+    width: 30px;
+}
+
+.cashly-voice-cancel[hidden] {
+    display: none;
+}
+
+@keyframes cashlyVoicePulse {
+    50% {
+        background: rgba(255, 142, 157, 0.16);
+        box-shadow: 0 0 0 5px rgba(255, 142, 157, 0.08);
+        border-radius: 50%;
+    }
+}
+
+.cashly-modal-backdrop {
+    align-items: center;
+    backdrop-filter: blur(6px);
+    background: rgba(5, 9, 7, 0.72);
+    display: flex;
+    inset: 0;
+    justify-content: center;
+    padding: 20px;
+    position: fixed;
+    z-index: 2000;
+}
+
+.cashly-modal {
+    background: #121c17;
+    border: 1px solid rgba(223, 194, 123, 0.35);
+    border-radius: 18px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    max-width: 400px;
+    padding: 22px;
+    width: 100%;
+}
+
+.cashly-modal h3 {
+    color: var(--cashly-ink);
+    font-size: 1.05rem;
+    margin: 0 0 8px;
+}
+
+.cashly-modal p {
+    color: var(--cashly-muted);
+    font-size: 0.84rem;
+    line-height: 1.5;
+    margin: 0 0 18px;
+}
+
+.cashly-modal-actions {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+.cashly-modal-cancel,
+.cashly-modal-confirm {
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 9px 16px;
+}
+
+.cashly-modal-cancel {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--cashly-line);
+    color: var(--cashly-ink);
+}
+
+.cashly-modal-confirm {
+    background: rgba(255, 102, 122, 0.18);
+    border: 1px solid rgba(255, 102, 122, 0.5);
+    color: #ff9aa8;
+}
+
+.cashly-toast {
+    backdrop-filter: blur(12px);
+    background: rgba(19, 31, 25, 0.95);
+    border: 1px solid rgba(139, 209, 164, 0.4);
+    border-radius: 12px;
+    bottom: 24px;
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+    color: var(--cashly-ink);
+    font-size: 0.82rem;
+    left: 50%;
+    padding: 10px 18px;
+    position: fixed;
+    transform: translateX(-50%);
+    z-index: 2100;
+}
+
+.cashly-toast.is-error {
+    border-color: rgba(255, 102, 122, 0.55);
+    color: #ff9aa8;
+}
+
+@media (max-width: 560px) {
+    .cashly-prompts {
+        display: flex;
+        flex-wrap: nowrap;
+        max-height: none;
+        overflow-x: auto;
+    }
+    .cashly-qa-card {
+        min-width: 155px;
+    }
+    .cashly-message {
+        max-width: 96%;
+    }
+}
+
+/* Cashly V4 visual system */
+.cashly-page {
+    position: relative;
+}
+
+.cashly-page::before,
+.cashly-page::after {
+    content: "";
+    filter: blur(1px);
+    pointer-events: none;
+    position: fixed;
+    z-index: -1;
+}
+
+.cashly-page::before {
+    background:
+        radial-gradient(circle at 72% 20%, rgba(223, 194, 123, 0.1), transparent 22%),
+        radial-gradient(circle at 22% 68%, rgba(66, 143, 103, 0.12), transparent 26%);
+    inset: 0;
+}
+
+.cashly-page::after {
+    border: 1px solid rgba(223, 194, 123, 0.08);
+    border-radius: 50%;
+    height: 420px;
+    right: -220px;
+    top: 90px;
+    width: 420px;
+}
+
+.cashly-heading {
+    min-height: 92px;
+}
+
+.cashly-heading h1 {
+    text-shadow: 0 10px 34px rgba(223, 194, 123, 0.08);
+}
+
+.cashly-heading-actions .cashly-receipt-link,
+.cashly-heading-actions .cashly-clear {
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.cashly-profile {
+    background:
+        radial-gradient(circle at 50% 21%, rgba(223, 194, 123, 0.13), transparent 24%),
+        linear-gradient(155deg, rgba(28, 49, 38, 0.88), rgba(10, 16, 13, 0.96) 68%);
+    border-color: rgba(223, 194, 123, 0.14);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.035),
+        0 28px 70px rgba(0, 0, 0, 0.25);
+    overflow: hidden;
+    position: relative;
+}
+
+.cashly-profile::after {
+    background: linear-gradient(110deg, transparent 35%, rgba(223, 194, 123, 0.08), transparent 64%);
+    content: "";
+    height: 220%;
+    left: -90%;
+    pointer-events: none;
+    position: absolute;
+    top: -60%;
+    transform: rotate(18deg);
+    width: 42%;
+    animation: cashly-premium-glint 9s ease-in-out infinite;
+}
+
+.cashly-robot-wrap {
+    isolation: isolate;
+    position: relative;
+}
+
+.cashly-robot-wrap::before {
+    background:
+        radial-gradient(circle, rgba(223, 194, 123, 0.26) 0 2px, transparent 3px),
+        radial-gradient(circle, rgba(139, 209, 164, 0.18) 0 2px, transparent 3px);
+    background-position: 0 0, 18px 13px;
+    background-size: 32px 32px, 38px 38px;
+    content: "";
+    inset: 12px;
+    mask-image: radial-gradient(circle, #000 0 45%, transparent 68%);
+    opacity: 0.55;
+    position: absolute;
+    z-index: -1;
+}
+
+.cashly-robot-orbit {
+    border: 1px solid rgba(223, 194, 123, 0.24);
+    border-radius: 50%;
+    height: 180px;
+    left: 50%;
+    position: absolute;
+    top: 50%;
+    transform: translate(-50%, -50%) rotateX(62deg);
+    width: 180px;
+}
+
+.cashly-robot-orbit-one {
+    animation: cashly-orbit-drift 12s linear infinite;
+}
+
+.cashly-robot-orbit-two {
+    border-color: rgba(139, 209, 164, 0.18);
+    height: 136px;
+    transform: translate(-50%, -50%) rotateY(62deg);
+    width: 136px;
+}
+
+.cashly-robot-floor {
+    background: radial-gradient(ellipse, rgba(223, 194, 123, 0.24), transparent 68%);
+    bottom: 24px;
+    filter: blur(5px);
+    height: 16px;
+    left: 50%;
+    position: absolute;
+    transform: translateX(-50%);
+    width: 130px;
+}
+
+.cashly-robot {
+    filter: drop-shadow(0 18px 18px rgba(0, 0, 0, 0.32));
+    position: relative;
+    z-index: 2;
+}
+
+.cashly-profile h2 {
+    font-size: 1.85rem;
+}
+
+.cashly-profile-copy {
+    color: #bdc9bf;
+}
+
+.cashly-capabilities li {
+    border-bottom: 1px solid rgba(209, 224, 211, 0.06);
+}
+
+.cashly-chat {
+    background:
+        radial-gradient(ellipse at 82% 8%, rgba(223, 194, 123, 0.075), transparent 32%),
+        linear-gradient(145deg, rgba(24, 40, 32, 0.94), rgba(10, 16, 13, 0.98));
+    border-color: rgba(223, 194, 123, 0.14);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.04),
+        0 30px 80px rgba(0, 0, 0, 0.28);
+}
+
+.cashly-chat-header {
+    background: rgba(15, 24, 19, 0.82);
+    backdrop-filter: blur(18px);
+}
+
+.cashly-avatar {
+    background:
+        radial-gradient(circle at 35% 25%, #fff3c6 0 8%, #dfc27b 28%, #7d5b29 78%, #4a371c);
+    box-shadow:
+        0 0 0 4px rgba(223, 194, 123, 0.06),
+        0 8px 20px rgba(223, 194, 123, 0.16);
+}
+
+.cashly-status i {
+    animation: cashly-online-pulse 2.4s ease-out infinite;
+}
+
+.cashly-messages {
+    background:
+        linear-gradient(rgba(8, 14, 11, 0.18), rgba(8, 14, 11, 0.18)),
+        radial-gradient(circle at 50% 100%, rgba(66, 143, 103, 0.06), transparent 42%);
+}
+
+.cashly-bubble {
+    background:
+        linear-gradient(145deg, rgba(31, 47, 38, 0.96), rgba(20, 30, 25, 0.96));
+    border-color: rgba(209, 224, 211, 0.11);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+
+.user-row .cashly-bubble {
+    background:
+        linear-gradient(145deg, rgba(70, 139, 101, 0.84), rgba(36, 94, 67, 0.92));
+    border-color: rgba(181, 231, 200, 0.18);
+    box-shadow: 0 10px 24px rgba(20, 74, 48, 0.18);
+}
+
+.cashly-message-name {
+    color: #cbd5cc;
+    letter-spacing: 0.02em;
+}
+
+.cashly-prompts {
+    backdrop-filter: blur(12px);
+}
+
+.cashly-qa-card {
+    background:
+        linear-gradient(145deg, rgba(32, 48, 40, 0.88), rgba(18, 28, 23, 0.92));
+    border-color: rgba(223, 194, 123, 0.16);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.cashly-qa-card:hover,
+.cashly-qa-card:focus-visible {
+    border-color: rgba(223, 194, 123, 0.42);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+    animation: none !important;
+    transform: none !important;
+}
+
+.cashly-composer {
+    background:
+        linear-gradient(145deg, rgba(28, 42, 34, 0.96), rgba(17, 27, 22, 0.96));
+    border-color: rgba(223, 194, 123, 0.16);
+    box-shadow:
+        0 14px 30px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.cashly-composer:focus-within {
+    border-color: rgba(139, 209, 164, 0.48);
+    box-shadow:
+        0 14px 32px rgba(0, 0, 0, 0.22),
+        0 0 0 3px rgba(139, 209, 164, 0.055);
+}
+
+.cashly-uploaded-card {
+    background: linear-gradient(145deg, rgba(223, 194, 123, 0.09), rgba(24, 38, 31, 0.96));
+}
+
+@keyframes cashly-premium-glint {
+    0%, 68%, 100% { left: -90%; }
+    82% { left: 150%; }
+}
+
+@keyframes cashly-orbit-drift {
+    from { transform: translate(-50%, -50%) rotateX(62deg) rotateZ(0deg); }
+    to { transform: translate(-50%, -50%) rotateX(62deg) rotateZ(360deg); }
+}
+
+@keyframes cashly-online-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(117, 200, 148, 0.48); }
+    70% { box-shadow: 0 0 0 7px rgba(117, 200, 148, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(117, 200, 148, 0); }
+}
+
+/* Soft layered currency background */
+.cashly-messages {
+    background:
+        radial-gradient(ellipse at 82% 24%, rgba(223, 194, 123, 0.035), transparent 30%),
+        radial-gradient(ellipse at 18% 72%, rgba(65, 142, 101, 0.035), transparent 34%);
+}
+
+.cashly-coin-field {
+    will-change: transform;
+}
+
+.cashly-coin-field span {
+    opacity: 0.22;
+    transform: translate3d(var(--parallax-x, 0), var(--parallax-y, 0), 0);
+    will-change: transform;
+}
+
+.cashly-coin-field span:nth-child(6) {
+    height: 11px;
+    left: 58%;
+    opacity: 0.18;
+    top: 22%;
+    width: 11px;
+}
+
+.cashly-coin-field span:nth-child(7) {
+    bottom: 24%;
+    height: 30px;
+    opacity: 0.16;
+    right: 8%;
+    width: 30px;
+}
+
+.cashly-coin-field i {
+    opacity: 0.28;
+}
+
+.cashly-coin-field i:nth-of-type(5) {
+    left: 72%;
+    top: 68%;
+}
+
+.cashly-coin-field i:nth-of-type(6) {
+    bottom: 18%;
+    right: 24%;
+}
+
+.cashly-rupee-particle {
+    color: rgba(223, 194, 123, 0.14);
+    filter: drop-shadow(0 0 5px rgba(223, 194, 123, 0.12));
+    opacity: 0.45;
+}
+
+.cashly-rupee-particle:nth-of-type(4) {
+    animation-delay: 4.2s;
+    left: 48%;
+    top: 12%;
+}
+
+.cashly-rupee-particle:nth-of-type(5) {
+    animation-delay: 5.4s;
+    bottom: 8%;
+    right: 38%;
+}
+
+/* Consistent Cashly mascot and welcome */
+.cashly-avatar-shell,
+.cashly-welcome-mascot,
+.cashly-message-avatar {
+    position: relative;
+}
+
+.cashly-avatar-shell {
+    display: inline-grid;
+    flex: 0 0 46px;
+    place-items: center;
+}
+
+.cashly-avatar-shell .cashly-avatar {
+    display: block;
+}
+
+.cashly-avatar-status {
+    background: #75c894;
+    border: 2px solid #111a16;
+    border-radius: 50%;
+    bottom: 1px;
+    box-shadow: 0 0 9px rgba(117, 200, 148, 0.55);
+    height: 10px;
+    position: absolute;
+    right: 0;
+    width: 10px;
+}
+
+.cashly-message-avatar {
+    box-shadow:
+        0 0 0 3px rgba(223, 194, 123, 0.07),
+        0 8px 18px rgba(223, 194, 123, 0.12);
+}
+
+.cashly-welcome {
+    align-items: center;
+    background:
+        radial-gradient(circle at 18% 50%, rgba(223, 194, 123, 0.1), transparent 23%),
+        linear-gradient(145deg, rgba(28, 48, 38, 0.82), rgba(15, 24, 19, 0.72));
+    border: 1px solid rgba(223, 194, 123, 0.16);
+    border-radius: 18px;
+    box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.16),
+        inset 0 1px 0 rgba(255, 255, 255, 0.03);
+    display: grid;
+    gap: 14px;
+    grid-template-columns: 118px minmax(0, 1fr);
+    margin: 18px auto 2px;
+    max-width: 620px;
+    overflow: hidden;
+    padding: 18px 24px 18px 16px;
+    position: relative;
+    width: calc(100% - 20px);
+    z-index: 2;
+}
+
+.cashly-welcome-mascot {
+    align-items: center;
+    display: flex;
+    height: 118px;
+    justify-content: center;
+}
+
+.cashly-welcome-mascot img {
+    animation: cashly-avatar-float 5.2s ease-in-out infinite;
+    filter:
+        drop-shadow(0 12px 13px rgba(0, 0, 0, 0.32))
+        drop-shadow(0 0 15px rgba(223, 194, 123, 0.2));
+    height: 118px;
+    margin: 0;
+    object-fit: contain;
+    position: relative;
+    width: 118px;
+    z-index: 2;
+}
+
+.cashly-welcome-ring {
+    border: 1px solid rgba(223, 194, 123, 0.22);
+    border-radius: 50%;
+    height: 96px;
+    position: absolute;
+    width: 96px;
+}
+
+.cashly-welcome-ring::after {
+    border: 1px dashed rgba(139, 209, 164, 0.18);
+    border-radius: 50%;
+    content: "";
+    inset: 9px;
+    position: absolute;
+    animation: cashly-orbit-drift 14s linear infinite;
+}
+
+.cashly-welcome-status {
+    background: #75c894;
+    border: 3px solid #111a16;
+    border-radius: 50%;
+    bottom: 6px;
+    box-shadow: 0 0 12px rgba(117, 200, 148, 0.62);
+    height: 14px;
+    position: absolute;
+    right: 12px;
+    width: 14px;
+    z-index: 3;
+}
+
+.cashly-welcome-copy {
+    min-width: 0;
+}
+
+.cashly-welcome-kicker {
+    color: var(--cashly-gold);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.cashly-welcome-copy h2 {
+    font-size: clamp(1.35rem, 3vw, 1.8rem);
+    letter-spacing: -0.04em;
+    margin: 5px 0 6px;
+}
+
+.cashly-welcome-copy p {
+    color: #bac6bc;
+    font-size: 0.82rem;
+    line-height: 1.55;
+    margin: 0;
+}
+
+@media (max-width: 560px) {
+    .cashly-welcome {
+        gap: 8px;
+        grid-template-columns: 92px minmax(0, 1fr);
+        margin-top: 8px;
+        padding: 12px 14px 12px 8px;
+    }
+
+    .cashly-welcome-mascot,
+    .cashly-welcome-mascot img {
+        height: 92px;
+        width: 92px;
+    }
+
+    .cashly-welcome-ring {
+        height: 76px;
+        width: 76px;
+    }
+
+    .cashly-welcome-copy h2 {
+        font-size: 1.25rem;
+    }
+
+    .cashly-welcome-copy p {
+        font-size: 0.76rem;
+    }
 }

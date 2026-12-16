@@ -64,6 +64,7 @@ from .services.finance_scope import (
     savings_goals_for,
     transactions_for,
 )
+from .services.exports import csv_response, pdf_response
 
 
 class BudgetBeeLoginForm(AuthenticationForm):
@@ -828,6 +829,33 @@ def transactions(request):
     return render(request, "tracker/transaction_list.html", context)
 
 
+@login_required
+def export_transactions(request):
+    export_format = request.GET.get("format", "csv").lower()
+    start = request.GET.get("start", "").strip()
+    end = request.GET.get("end", "").strip()
+    queryset = transactions_for(request.user).select_related("category")
+
+    try:
+        if start:
+            queryset = queryset.filter(date__gte=date.fromisoformat(start))
+        if end:
+            queryset = queryset.filter(date__lte=date.fromisoformat(end))
+    except ValueError:
+        messages.warning(request, "Invalid date range. Exporting all transactions.")
+        queryset = transactions_for(request.user).select_related("category")
+
+    period_label = (
+        f"Date range: {start or 'first'} to {end or 'latest'}"
+        if start or end
+        else "All recorded transactions"
+    )
+    filename = f"budgetbee-{start or 'all'}-{end or 'latest'}"
+    if export_format == "pdf":
+        return pdf_response(queryset, filename + ".pdf", period_label)
+    return csv_response(queryset, filename + ".csv")
+
+
 # --------------------------------------------------
 # EDIT TRANSACTION
 # --------------------------------------------------
@@ -937,6 +965,7 @@ def bills_receipts(request):
             "jpg": "jpg",
             "jpeg": "jpeg",
             "png": "png",
+            "webp": "webp",
         }
         suffix = suffix_filters.get(file_type.lower())
         if suffix:

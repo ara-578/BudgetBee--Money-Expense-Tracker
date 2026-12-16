@@ -14,6 +14,8 @@
     <div class="heading-actions">
         <a href="{% url 'tracker:add_income' %}" class="btn btn-income">+ Income</a>
         <a href="{% url 'tracker:add_expense' %}" class="btn btn-expense">+ Expense</a>
+        <a href="{% url 'tracker:export_transactions' %}?format=csv" class="btn btn-secondary">Export CSV</a>
+        <a href="{% url 'tracker:export_transactions' %}?format=pdf" class="btn btn-secondary">Export PDF</a>
     </div>
 </div>
 
@@ -115,19 +117,18 @@
 
     {% if page_obj.object_list %}
 
-    <div class="table-wrapper">
+    <div class="table-wrapper transaction-desktop-table">
         <table class="transaction-table">
 
             <thead>
                 <tr>
-                    <th>Date</th>
-                    <th>Description</th>
-                    <th>Category</th>
-                    <th>Payment</th>
-                    <th>Type</th>
-                    <th>Amount</th>
-                    <th>Receipt</th>
-                    <th>Actions</th>
+                    <th scope="col" class="column-date">Date</th>
+                    <th scope="col" class="column-description">Description</th>
+                    <th scope="col" class="column-category">Category</th>
+                    <th scope="col" class="column-type">Type</th>
+                    <th scope="col" class="column-payment">Payment Method</th>
+                    <th scope="col" class="column-amount">Amount</th>
+                    <th scope="col" class="column-actions">Actions</th>
                 </tr>
             </thead>
 
@@ -139,15 +140,13 @@
                     <td>{{ transaction.date|date:"d M Y" }}</td>
 
                     <td class="description-cell">
-                        <strong>{{ transaction.description|default:"Transaction" }}</strong>
+                        <strong title="{{ transaction.description|default:'Transaction' }}">{{ transaction.description|default:"Transaction" }}</strong>
                         {% if transaction.notes %}
                             <small>{{ transaction.notes|truncatechars:45 }}</small>
                         {% endif %}
                     </td>
 
-                    <td>{{ transaction.category.name }}</td>
-
-                    <td>{{ transaction.get_payment_method_display }}</td>
+                    <td class="category-cell"><span class="category-badge">{{ transaction.category.name }}</span></td>
 
                     <td>
                         {% if transaction.transaction_type == "income" %}
@@ -157,6 +156,8 @@
                         {% endif %}
                     </td>
 
+                    <td class="payment-cell">{{ transaction.get_payment_method_display }}</td>
+
                     <td>
                         {% if transaction.transaction_type == "income" %}
                             <span class="amount-income">+ ₹{{ transaction.amount|indian_format }}</span>
@@ -164,22 +165,15 @@
                             <span class="amount-expense">− ₹{{ transaction.amount|indian_format }}</span>
                         {% endif %}
                     </td>
-
-                    <td>
-                        {% if transaction.receipt %}
-                            <a href="{% url 'tracker:receipt_view' transaction.pk %}" target="_blank" rel="noopener noreferrer">View</a>
-                            <a href="{% url 'tracker:receipt_download' transaction.pk %}">Download</a>
-                            <form method="post" action="{% url 'tracker:receipt_delete' transaction.pk %}" style="display:inline;">
-                                {% csrf_token %}
-                                <button type="submit" class="action-delete" onclick="return confirm('Remove the attached receipt?');">Remove</button>
-                            </form>
-                        {% else %}
-                            —
-                        {% endif %}
-                    </td>
                     <td class="action-cell">
-                        <a href="{% url 'tracker:edit_transaction' transaction.pk %}" class="action-edit">Edit</a>
-                        <a href="{% url 'tracker:delete_transaction' transaction.pk %}" class="action-delete">Delete</a>
+                        <a href="{% url 'tracker:edit_transaction' transaction.pk %}" class="action-edit" aria-label="Edit {{ transaction.description|default:'transaction' }}" title="Edit transaction">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg>
+                            <span>Edit</span>
+                        </a>
+                        <a href="{% url 'tracker:delete_transaction' transaction.pk %}" class="action-delete" aria-label="Delete {{ transaction.description|default:'transaction' }}" title="Delete transaction">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"></path></svg>
+                            <span>Delete</span>
+                        </a>
                     </td>
                 </tr>
 
@@ -187,6 +181,42 @@
 
             </tbody>
         </table>
+    </div>
+
+    <div class="transaction-mobile-list">
+        {% for transaction in page_obj %}
+        <article class="transaction-mobile-card">
+            <header>
+                {% if transaction.transaction_type == "income" %}
+                    <span class="badge badge-income">Income</span>
+                    <strong class="amount-income">+ ₹{{ transaction.amount|indian_format }}</strong>
+                {% else %}
+                    <span class="badge badge-expense">Expense</span>
+                    <strong class="amount-expense">− ₹{{ transaction.amount|indian_format }}</strong>
+                {% endif %}
+            </header>
+            <strong class="description">{{ transaction.description|default:"Transaction" }}</strong>
+            <dl>
+                <div><dt>Category</dt><dd>{{ transaction.category.name }}</dd></div>
+                <div><dt>Date</dt><dd>{{ transaction.date|date:"d M Y" }}</dd></div>
+                <div><dt>Payment</dt><dd>{{ transaction.get_payment_method_display }}</dd></div>
+                {% if transaction.notes %}<div><dt>Notes</dt><dd>{{ transaction.notes|truncatechars:45 }}</dd></div>{% endif %}
+            </dl>
+            <footer>
+                <details class="transaction-mobile-details">
+                    <summary>View details</summary>
+                    <p>{{ transaction.notes|default:"No additional notes." }}</p>
+                    {% if transaction.receipt %}<a href="{% url 'tracker:receipt_view' transaction.pk %}" target="_blank" rel="noopener noreferrer">View receipt</a>{% endif %}
+                </details>
+                <a class="action-edit" href="{% url 'tracker:edit_transaction' transaction.pk %}" aria-label="Edit {{ transaction.description|default:'transaction' }}" title="Edit transaction">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"></path></svg><span>Edit</span>
+                </a>
+                <a class="action-delete" href="{% url 'tracker:delete_transaction' transaction.pk %}" aria-label="Delete {{ transaction.description|default:'transaction' }}" title="Delete transaction">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 10v6M14 10v6"></path></svg><span>Delete</span>
+                </a>
+            </footer>
+        </article>
+        {% endfor %}
     </div>
 
     {% else %}

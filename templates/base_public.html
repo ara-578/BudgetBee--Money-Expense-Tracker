@@ -8,15 +8,19 @@
     <meta name="description" content="Know where your money is going, plan your next steps, and build better everyday financial habits with BudgetBee.">
     <title>{% block title %}BudgetBee | Money clarity for everyday decisions{% endblock %}</title>
     <link rel="icon" href="{% static 'images/budgetbee-favicon.svg' %}?v=3" type="image/svg+xml">
+    <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
+    <meta name="theme-color" content="#0c100f">
     <link rel="stylesheet" href="{% static 'css/style.css' %}?v=24">
     <link rel="stylesheet" href="{% static 'css/cashly-widget.css' %}?v=2">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap"
           rel="stylesheet">
     <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js" defer></script>
     <script src="{% static 'js/app-ui.js' %}?v=9" defer></script>
     {% block extra_head %}{% endblock %}
+    <link rel="stylesheet" href="{% static 'css/premium.css' %}?v=2">
+    <link rel="stylesheet" href="{% static 'css/redesign.css' %}?v=1">
 </head>
 <body class="marketing-site {% block body_class %}{% endblock %}">
     <header class="site-header">
@@ -30,8 +34,9 @@
                 <a href="{% url 'tracker:add_expense' %}">Expenses</a>
                 <button class="theme-toggle" type="button" data-theme-toggle
                         aria-label="Switch to dark mode" aria-pressed="false">
-                    <span class="theme-toggle-icon" data-theme-icon aria-hidden="true">☾</span>
-                    <span data-theme-label>Dark mode</span>
+                    <svg class="theme-toggle-icon" data-theme-icon viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"></path>
+                    </svg>
                 </button>
                 {% if user.is_authenticated %}
                 <a class="public-nav-cta" href="{% url 'tracker:home' %}">Open dashboard <span aria-hidden="true">→</span></a>
@@ -65,5 +70,6 @@
     {% endif %}
 
     {% block extra_scripts %}{% endblock %}
+    <script src="{% static 'js/pwa.js' %}?v=1" defer></script>
 </body>
 </html>

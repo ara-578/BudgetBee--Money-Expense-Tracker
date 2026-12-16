@@ -95,6 +95,9 @@ class Transaction(models.Model):
         blank=True,
         null=True
     )
+    receipt_uploaded_at = models.DateTimeField(blank=True, null=True)
+    bill_date = models.DateField(blank=True, null=True)
+    due_date = models.DateField(blank=True, null=True)
 
     notes = models.TextField(blank=True)
 
@@ -151,6 +154,29 @@ class Transaction(models.Model):
 
     def save(self, *args, **kwargs):
         update_fields = kwargs.get('update_fields')
+        receipt_name = self.receipt.name if self.receipt else ""
+        previous_receipt = ""
+        if not self._state.adding and self.pk:
+            previous_receipt = (
+                Transaction.objects.filter(pk=self.pk)
+                .values_list("receipt", flat=True)
+                .first()
+                or ""
+            )
+        if receipt_name and (
+            self._state.adding or receipt_name != previous_receipt
+        ):
+            self.receipt_uploaded_at = timezone.now()
+        elif not receipt_name and previous_receipt:
+            self.receipt_uploaded_at = None
+        if update_fields is not None and (
+            "receipt" in update_fields
+            and (
+                receipt_name != previous_receipt
+                or "receipt_uploaded_at" not in update_fields
+            )
+        ):
+            kwargs["update_fields"] = set(update_fields) | {"receipt_uploaded_at"}
         fields_requiring_validation = {
             'amount',
             'category',
@@ -396,6 +422,40 @@ class UserProfile(models.Model):
         return f"{self.user.get_username()} profile"
 
 
+class CashlyDocument(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="cashly_documents",
+    )
+    chat_message = models.ForeignKey(
+        "ChatMessage",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="attachments",
+    )
+    session_key = models.CharField(max_length=40, db_index=True)
+    file = models.FileField(upload_to="cashly_documents/")
+    original_name = models.CharField(max_length=255)
+    mime_type = models.CharField(max_length=100)
+    size_bytes = models.PositiveIntegerField()
+    sha256 = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    extracted_text = models.TextField(blank=True)
+    extraction_status = models.CharField(
+        max_length=20,
+        default="processed",
+    )
+    extraction_error = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"{self.original_name} ({self.user_id})"
+
+
 class ChatMessage(models.Model):
 
     ROLE_CHOICES = [
@@ -419,6 +479,10 @@ class ChatMessage(models.Model):
     )
 
     content = models.TextField()
+
+    attachment_name = models.CharField(max_length=255, blank=True, default="")
+
+    is_deleted = models.BooleanField(default=False, db_index=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 

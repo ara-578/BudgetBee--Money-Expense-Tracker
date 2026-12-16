@@ -9,12 +9,21 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 from django.urls import reverse
 from sklearn.ensemble import IsolationForest
 
-from tracker.models import Budget, Category, RecurringExpense, SavingsGoal, Transaction
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from tracker.models import (
+    Budget,
+    CashlyDocument,
+    Category,
+    RecurringExpense,
+    SavingsGoal,
+    Transaction,
+)
 from tracker.cashly.entity_extractor import extract_amount
 from tracker.cashly.ml_engine import predict_category, predict_intent
 from tracker.cashly.rag_engine import retrieve
@@ -78,6 +87,60 @@ def _format_money(value: Decimal | str | None) -> str:
 
 def _sum_amounts(queryset) -> Decimal:
     return queryset.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+
+
+def _transaction_payload(item: Transaction) -> dict[str, Any]:
+    receipt_name = item.receipt.name if item.receipt else ""
+    return {
+        "id": item.pk,
+        "transaction_id": item.pk,
+        "date": item.date.isoformat(),
+        "transaction_date": item.date.isoformat(),
+        "type": item.transaction_type,
+        "category": item.category.name,
+        "amount": str(item.amount),
+        "description": item.description,
+        "merchant": None,
+        "payment_method": item.payment_method,
+        "notes": item.notes or None,
+        "receipt_filename": receipt_name.rsplit("/", 1)[-1] or None,
+        "receipt_uploaded_at": (
+            timezone.localtime(item.receipt_uploaded_at).isoformat()
+            if item.receipt_uploaded_at
+            else None
+        ),
+        "bill_date": item.bill_date.isoformat() if item.bill_date else None,
+        "due_date": item.due_date.isoformat() if item.due_date else None,
+        "receipt_view_url": (
+            reverse("tracker:receipt_view", args=[item.pk])
+            if receipt_name else None
+        ),
+        "receipt_download_url": (
+            reverse("tracker:receipt_download", args=[item.pk])
+            if receipt_name else None
+        ),
+    }
+
+
+def _transaction_detail_line(item: Transaction) -> str:
+    payload = _transaction_payload(item)
+    uploaded_at = (
+        timezone.localtime(item.receipt_uploaded_at).strftime(
+            "%d %b %Y, %I:%M %p %Z"
+        )
+        if item.receipt_uploaded_at
+        else "Not recorded"
+    )
+    return (
+        f"- **#{item.pk}** · Transaction date: {item.date:%d %b %Y} · "
+        f"Amount: {_format_money(item.amount)} · Category: {item.category.name} · "
+        f"Description: {item.description or 'Not recorded'} · "
+        f"Merchant/shop: {payload['merchant'] or 'Not separately recorded'} · "
+        f"Payment: {item.get_payment_method_display()} · "
+        f"Notes: {item.notes or 'Not recorded'} · "
+        f"Receipt: {payload['receipt_filename'] or 'Not uploaded'} · "
+        f"Bill upload date: {uploaded_at}"
+    )
 
 
 def _dated_queryset(queryset, start: date | None, end: date | None):
@@ -478,6 +541,10 @@ def transaction_history_response(query: str) -> dict[str, Any]:
         r"\bincome\b", normalized
     ):
         queryset = queryset.filter(transaction_type="expense")
+    elif re.search(r"\bmoney received\b|\bincome received\b", normalized):
+        queryset = queryset.filter(transaction_type="income")
+    elif re.search(r"\bmoney spent\b", normalized):
+        queryset = queryset.filter(transaction_type="expense")
     transaction_type = (
         "income"
         if re.search(r"\bincome\b", normalized)
@@ -487,25 +554,90 @@ def transaction_history_response(query: str) -> dict[str, Any]:
         and not re.search(r"\bincome\b", normalized)
         else None
     )
-    if transaction_type:
-        matched_category = None
-        for category in _available_categories(transaction_type):
-            category_terms = re.sub(
+    category_aliases = {
+        "groceries": (
+            "grocery", "groceries", "supermarket", "grocery shop",
+            "grocery store", "food shop",
+        ),
+        "shopping": ("shopping",),
+        "bills & utilities": (
+            "electricity", "electric", "utility", "utilities",
+            "water bill", "internet", "power bill",
+        ),
+        "food & dining": (
+            "food", "dining", "restaurant", "meal", "lunch", "dinner",
+        ),
+        "transportation": (
+            "transport", "taxi", "bus", "train", "petrol", "fuel",
+        ),
+    }
+    matching_entity_aliases = [
+        alias
+        for aliases in category_aliases.values()
+        for alias in aliases
+        if re.search(rf"\b{re.escape(alias)}\b", normalized)
+    ]
+    matched_category = None
+    category_transaction_type = transaction_type or "expense"
+    if category_transaction_type:
+        for category in _available_categories(category_transaction_type):
+            canonical_name = re.sub(
                 r"[^a-z0-9 ]", " ", category.name.casefold()
-            ).split()
-            if category_terms and all(term in normalized for term in category_terms):
+            ).strip()
+            aliases = category_aliases.get(canonical_name, ())
+            name_terms = canonical_name.split()
+            matching_aliases = [
+                alias for alias in aliases
+                if re.search(rf"\b{re.escape(alias)}\b", normalized)
+            ]
+            if (
+                (name_terms and all(term in normalized for term in name_terms))
+                or matching_aliases
+            ):
                 matched_category = category
                 break
-        if matched_category is None:
-            predicted_category = _find_category(query, transaction_type)
-            predicted_terms = (
-                re.sub(r"[^a-z0-9 ]", " ", predicted_category.name.casefold()).split()
-                if predicted_category else []
-            )
-            if predicted_terms and any(term in normalized for term in predicted_terms):
-                matched_category = predicted_category
         if matched_category:
-            queryset = queryset.filter(category=matched_category)
+            aliases = category_aliases.get(
+                re.sub(r"[^a-z0-9 ]", " ", matched_category.name.casefold()).strip(),
+                (),
+            )
+            matching_aliases = [
+                alias for alias in aliases
+                if re.search(rf"\b{re.escape(alias)}\b", normalized)
+            ]
+            category_filter = Q(category=matched_category)
+            for alias in matching_aliases:
+                category_filter |= (
+                    Q(description__icontains=alias)
+                    | Q(notes__icontains=alias)
+                    | Q(receipt__icontains=alias)
+                )
+            queryset = queryset.filter(category_filter)
+        elif matching_entity_aliases:
+            entity_filter = Q()
+            for alias in matching_entity_aliases:
+                entity_filter |= (
+                    Q(description__icontains=alias)
+                    | Q(notes__icontains=alias)
+                    | Q(receipt__icontains=alias)
+                )
+            queryset = queryset.filter(entity_filter)
+    merchant = _extract_merchant(query)
+    if merchant and merchant.casefold() not in {
+        alias
+        for aliases in (
+            ("grocery", "groceries", "supermarket", "grocery shop", "grocery store", "food shop"),
+            ("shopping", "purchase", "purchases"),
+            ("electricity", "electric", "utility", "utilities", "water bill", "internet", "power bill"),
+            ("food", "dining", "restaurant", "meal", "lunch", "dinner"),
+            ("transport", "taxi", "bus", "train", "petrol", "fuel"),
+        )
+        for alias in aliases
+    }:
+        queryset = queryset.filter(
+            Q(description__icontains=merchant)
+            | Q(notes__icontains=merchant)
+        )
     payment_method = _extract_explicit_payment_method(query)
     if payment_method:
         queryset = queryset.filter(payment_method=payment_method)
@@ -549,16 +681,32 @@ def transaction_history_response(query: str) -> dict[str, Any]:
         amount = extract_amount(query)
         if amount is not None:
             queryset = queryset.filter(amount=amount)
+    id_match = re.search(r"\b(?:transaction|entry|record)\s*#?\s*(\d+)\b", normalized)
+    if id_match:
+        queryset = queryset.filter(pk=int(id_match.group(1)))
     count_match = re.search(r"\b(?:last|latest|recent)\s+(\d{1,2})\b", normalized)
     if count_match:
         limit = max(1, min(int(count_match.group(1)), 50))
-    elif re.search(r"\ball\b", normalized):
+    elif re.search(r"\b(?:all|every)\b", normalized):
         limit = 50
+    elif re.search(r"\b(?:last|latest|recent)\b", normalized):
+        limit = 1
     else:
         limit = 8
-    transactions = queryset.order_by(
-        "-date", "-created_at", "-id"
-    )[:limit]
+    matching_count = queryset.count()
+    ordered_queryset = queryset.order_by("-date", "-created_at", "-id")
+    unbounded_matches = bool(
+        re.search(r"\b(?:all|every)\b", normalized)
+        or (
+            (matched_category or merchant)
+            and not re.search(r"\b(?:last|latest|recent)\b", normalized)
+        )
+    )
+    transactions = (
+        ordered_queryset
+        if unbounded_matches
+        else ordered_queryset[:limit]
+    )
     records = list(transactions)
     if not records:
         kind = (
@@ -569,31 +717,113 @@ def transaction_history_response(query: str) -> dict[str, Any]:
             else "transactions"
         )
         return {
-            "reply": f"There are no recorded {kind} yet.",
+            "reply": f"No matching transaction was found for your request ({kind}).",
             "data": {"transactions": []},
         }
 
-    lines = [
-        f"- {item.date:%d %b %Y} · {item.transaction_type.title()} · "
-        f"{item.category.name} · {_format_money(item.amount)} · {item.description}"
+    if re.search(r"\bcompare\b", normalized) and matched_category:
+        today = timezone.localdate()
+        current_start = today.replace(day=1)
+        previous_end = current_start
+        previous_start = (
+            date(previous_end.year - 1, 12, 1)
+            if previous_end.month == 1
+            else date(previous_end.year, previous_end.month - 1, 1)
+        )
+        current_total = _sum_amounts(
+            queryset.filter(date__gte=current_start, date__lt=today + timedelta(days=1))
+        )
+        previous_total = _sum_amounts(
+            queryset.filter(date__gte=previous_start, date__lt=previous_end)
+        )
+        return {
+            "reply": (
+                f"**{matched_category.name} comparison**\n"
+                f"{previous_start:%B %Y}: {_format_money(previous_total)}\n"
+                f"{current_start:%B %Y}: {_format_money(current_total)}"
+            ),
+            "data": {
+                "category": matched_category.name,
+                "comparison": [
+                    {"period": previous_start.strftime("%B %Y"), "total": str(previous_total)},
+                    {"period": current_start.strftime("%B %Y"), "total": str(current_total)},
+                ],
+            },
+        }
+
+    if re.search(r"\b(?:how many|number of|count)\b", normalized) and matched_category:
+        details = "\n".join(_transaction_detail_line(item) for item in records)
+        return {
+            "reply": (
+                f"I found {matching_count} matching {matched_category.name} "
+                f"transaction{'s' if matching_count != 1 else ''}."
+                + (f"\n\n{details}" if details else "")
+            ),
+            "data": {
+                "category": matched_category.name,
+                "count": matching_count,
+                "transactions": [_transaction_payload(item) for item in records],
+            },
+        }
+
+    if re.search(r"\b(?:how much|total|sum)\b", normalized) and matched_category:
+        total = _sum_amounts(queryset)
+        details = "\n".join(_transaction_detail_line(item) for item in records)
+        return {
+            "reply": (
+                f"Your recorded {matched_category.name} expenses for {_label} "
+                f"total {_format_money(total)}."
+                + (f"\n\nMatching records:\n{details}" if details else "")
+            ),
+            "data": {
+                "category": matched_category.name,
+                "period": _label,
+                "expenses": str(total),
+                "transactions": [_transaction_payload(item) for item in records],
+            },
+        }
+
+    heading = "**Transaction details**" if id_match else "**Matching transactions**"
+    lines = [_transaction_detail_line(item) for item in records]
+    receipt_data = [
+        _receipt_dict(item)
         for item in records
+        if item.receipt
     ]
     return {
-        "reply": "**Recent transactions**\n" + "\n".join(lines),
+        "reply": heading + "\n" + "\n".join(lines),
         "data": {
-            "transactions": [
-                {
-                    "date": item.date.isoformat(),
-                    "type": item.transaction_type,
-                    "category": item.category.name,
-                    "amount": str(item.amount),
-                    "description": item.description,
-                    "payment_method": item.payment_method,
-                    "id": item.pk,
-                }
-                for item in records
-            ]
+            "transactions": [_transaction_payload(item) for item in records],
+            "receipts": receipt_data,
         },
+    }
+
+
+def _transaction_date_response(text: str) -> dict[str, Any]:
+    result = transaction_history_response(text)
+    transactions = result.get("data", {}).get("transactions", [])
+    if len(transactions) != 1:
+        return result
+    item = transactions[0]
+    record = _transactions().select_related("category").filter(pk=item["id"]).first()
+    date_label = "Payment date" if re.search(r"\b(?:pay|paid|payment)\b", text.casefold()) else "Purchase date"
+    transaction_date = date.fromisoformat(item["date"])
+    details = (
+        f"\n{_transaction_detail_line(record)}"
+        if record is not None
+        else ""
+    )
+    return {
+        "reply": (
+            "**Purchase Details**\n"
+            f"Shop/description: {item['description']}\n"
+            f"{date_label}: {transaction_date:%d %B %Y}\n"
+            f"Amount: {_format_money(item['amount'])}\n"
+            f"Category: {item['category']}\n"
+            f"Payment method: {item['payment_method'].upper()}"
+            f"{details}"
+        ),
+        "data": result["data"],
     }
 
 
@@ -759,6 +989,19 @@ def expense_forecast_response() -> dict[str, Any]:
 
 
 def saving_suggestions_response(query: str, intent: str) -> dict[str, Any]:
+    if intent == "saving_tips":
+        analysis_query = query
+        if (
+            re.search(r"\b(?:saving tips|save more|how can i save)\b", query, re.I)
+            and not re.search(
+                r"\b(?:this month|current month|last month|previous month|next month|this year|last year)\b",
+                query,
+                re.I,
+            )
+        ):
+            analysis_query = f"{query} this month"
+        return monthly_savings_analysis_response(analysis_query)
+
     result = retrieve(query, top_k=3)
     if not result["context"]:
         return {
@@ -770,70 +1013,381 @@ def saving_suggestions_response(query: str, intent: str) -> dict[str, Any]:
         }
 
     context = result["context"][:1100].strip()
-    source_text = ", ".join(result["sources"])
-    disclaimer = (
-        " These are general educational ideas, not personalized financial advice."
-    )
-    heading = "From the local saving guide" if intent == "saving_tips" else "From the local finance guide"
-    personalization = ""
-    if intent == "saving_tips":
-        today = timezone.localdate()
-        month_start = today.replace(day=1)
-        monthly_expenses = _transactions().filter(
-            transaction_type="expense",
-            date__gte=month_start,
-            date__lt=today + timedelta(days=1),
-        )
-        top_categories = list(
-            monthly_expenses.values("category__name")
-            .annotate(total=Sum("amount"))
-            .order_by("-total")[:3]
-        )
-        if top_categories:
-            top = top_categories[0]
-            personalization = (
-                f"Your highest recorded expense category this month is "
-                f"**{top['category__name']} — {_format_money(top['total'])}**."
-            )
-            budget = _budgets().filter(
-                category__name=top["category__name"],
-                category__category_type="expense",
-                month=today.month,
-                year=today.year,
-            ).first()
-            if budget:
-                remaining = budget.amount - top["total"]
-                if remaining < 0:
-                    personalization += (
-                        f" That is {_format_money(abs(remaining))} above its "
-                        f"{_format_money(budget.amount)} budget."
-                    )
-                else:
-                    personalization += (
-                        f" {_format_money(remaining)} remains in its "
-                        f"{_format_money(budget.amount)} budget."
-                    )
-            personalization += (
-                " Reviewing recent purchases in this category may reveal "
-                "a realistic place to adjust, if you choose."
-            )
-        else:
-            personalization = (
-                "I don't have recorded expenses for this month yet, so I can't "
-                "personalize a savings suggestion from your spending."
-            )
+    heading = "From the local finance guide"
     return {
-        "reply": (
-            f"{personalization}\n\n{heading}:\n{context}\n\n"
-            f"Sources: {source_text}.{disclaimer}"
-            if personalization
-            else f"{heading}:\n{context}\n\nSources: {source_text}.{disclaimer}"
-        ),
+        "reply": f"{heading}:\n{context}",
         "sources": result["sources"],
     }
 
 
+def _analysis_month(query: str, today: date) -> tuple[date, date, str]:
+    normalized = query.casefold()
+    current_start = today.replace(day=1)
+    if re.search(r"\b(?:this month|current month)\b", normalized):
+        start = current_start
+    elif re.search(
+        r"\b(?:am i spending too much|spending too much|over budget|overspending)\b",
+        normalized,
+    ):
+        start = current_start
+    elif re.search(r"\b(?:last month|previous month)\b", normalized):
+        start = (
+            date(current_start.year - 1, 12, 1)
+            if current_start.month == 1
+            else date(current_start.year, current_start.month - 1, 1)
+        )
+    else:
+        month_lookup = {
+            name.casefold(): number
+            for number, name in enumerate(calendar.month_name)
+            if name
+        }
+        month_lookup.update({
+            name[:3].casefold(): number
+            for number, name in enumerate(calendar.month_name)
+            if name
+        })
+        requested_month = next(
+            (
+                number for name, number in month_lookup.items()
+                if re.search(rf"\b{re.escape(name)}\b", normalized)
+            ),
+            None,
+        )
+        year_match = re.search(r"\b(20\d{2})\b", normalized)
+        if requested_month:
+            year = int(year_match.group(1)) if year_match else today.year
+            if not year_match and requested_month > today.month:
+                year -= 1
+            start = date(year, requested_month, 1)
+        else:
+            start = (
+                date(current_start.year - 1, 12, 1)
+                if current_start.month == 1
+                else date(current_start.year, current_start.month - 1, 1)
+            )
+    end = (
+        date(start.year + 1, 1, 1)
+        if start.month == 12
+        else date(start.year, start.month + 1, 1)
+    )
+    return start, end, start.strftime("%B %Y")
+
+
+def monthly_savings_analysis_response(query: str) -> dict[str, Any]:
+    today = timezone.localdate()
+    start, end, label = _analysis_month(query, today)
+    days_in_month = calendar.monthrange(start.year, start.month)[1]
+    month_transactions = _transactions().filter(date__gte=start, date__lt=end)
+    if not re.search(
+        r"\b(?:this month|current month|last month|previous month|next month|"
+        r"january|february|march|april|may|june|july|august|september|"
+        r"october|november|december|20\d{2})\b",
+        query.casefold(),
+    ) and not month_transactions.exists():
+        current_start = today.replace(day=1)
+        current_end = (
+            date(current_start.year + 1, 1, 1)
+            if current_start.month == 12
+            else date(current_start.year, current_start.month + 1, 1)
+        )
+        current_transactions = _transactions().filter(
+            date__gte=current_start,
+            date__lt=current_end,
+        )
+        if current_transactions.exists():
+            start, end, label = current_start, current_end, current_start.strftime("%B %Y")
+            days_in_month = calendar.monthrange(start.year, start.month)[1]
+            month_transactions = current_transactions
+    income = _sum_amounts(month_transactions.filter(transaction_type="income"))
+    expenses = month_transactions.filter(transaction_type="expense")
+    total_expenses = _sum_amounts(expenses)
+    savings = income - total_expenses
+    savings_rate = (
+        savings * Decimal("100") / income if income else None
+    )
+    average_daily = total_expenses / Decimal(days_in_month)
+    category_totals = list(
+        expenses.values("category__name")
+        .annotate(total=Sum("amount"))
+        .order_by("-total", "category__name")
+    )
+
+    previous_start = (
+        date(start.year - 1, 12, 1)
+        if start.month == 1
+        else date(start.year, start.month - 1, 1)
+    )
+    previous_end = start
+    previous_expenses = _transactions().filter(
+        transaction_type="expense",
+        date__gte=previous_start,
+        date__lt=previous_end,
+    )
+    previous_count = previous_expenses.count()
+    previous_total = _sum_amounts(previous_expenses)
+    spending_change = None
+    previous_category_totals = {
+        row["category__name"]: row["total"]
+        for row in previous_expenses.values("category__name")
+        .annotate(total=Sum("amount"))
+    }
+    category_month_changes = []
+    for row in category_totals:
+        previous_category_amount = previous_category_totals.get(
+            row["category__name"]
+        )
+        if previous_category_amount:
+            change = (
+                (row["total"] - previous_category_amount)
+                * Decimal("100")
+                / previous_category_amount
+            )
+            category_month_changes.append({
+                "category": row["category__name"],
+                "current": str(row["total"]),
+                "previous": str(previous_category_amount),
+                "change_percent": str(change),
+            })
+
+    recurring_totals = list(
+        expenses.filter(recurring_source__isnull=False)
+        .values("recurring_source__title")
+        .annotate(total=Sum("amount"), transaction_count=Count("id"))
+        .order_by("-total", "recurring_source__title")
+    )
+
+    review_categories = (
+        "food", "dining", "shopping", "entertainment",
+        "subscription", "personal care", "travel",
+    )
+    category_plans = []
+    estimated_savings = Decimal("0.00")
+    for row in category_totals:
+        name = row["category__name"]
+        actual = row["total"]
+        optional_review = any(
+            term in name.casefold() for term in review_categories
+        )
+        estimated_cut = (
+            (actual * Decimal("0.10")).quantize(Decimal("0.01"))
+            if optional_review
+            else Decimal("0.00")
+        )
+        estimated_savings += estimated_cut
+        category_plans.append({
+            "category": name,
+            "actual_spending": str(actual),
+            "recommended_limit": str(actual - estimated_cut),
+            "estimated_savings": str(estimated_cut),
+            "is_estimate": bool(estimated_cut),
+        })
+
+    top = category_totals[0] if category_totals else None
+    if previous_count:
+        if previous_total:
+            spending_change = (
+                (total_expenses - previous_total)
+                * Decimal("100")
+                / previous_total
+            )
+            comparison = (
+                f"Spending changed {spending_change:+.1f}% from "
+                f"{previous_start:%B %Y} ({_format_money(previous_total)})."
+            )
+        else:
+            comparison = (
+                f"{previous_start:%B %Y} had recorded expenses, but no "
+                "positive total is available for a percentage comparison."
+            )
+    else:
+        comparison = (
+            f"No prior-month expenditure is recorded for comparison with {label}."
+        )
+
+    lines = [
+        f"**Save smarter from your recorded expenses — {label}**",
+        f"- Total income: {_format_money(income)}",
+        f"- Total expenditure: {_format_money(total_expenses)}",
+        f"- Savings (income − expenses): {_format_money(savings)}",
+        (
+            f"- Savings rate: {savings_rate:.2f}%"
+            if savings_rate is not None
+            else "- Savings rate: unavailable because no income is recorded."
+        ),
+        f"- Average daily expenditure: {_format_money(average_daily)} "
+        f"({days_in_month} days)",
+        f"- Highest spending category: "
+        f"{top['category__name']} ({_format_money(top['total'])})"
+        if top else "- Highest spending category: no expenses recorded.",
+        f"- Month-to-month comparison: {comparison}",
+    ]
+
+    if category_totals:
+        lines.append("**Category spending and next-month limits**")
+        for plan in category_plans:
+            lines.append(
+                f"- {plan['category']}: actual {_format_money(plan['actual_spending'])}; "
+                f"suggested limit {_format_money(plan['recommended_limit'])}"
+            )
+        candidates = [
+            plan for plan in category_plans
+            if Decimal(plan["estimated_savings"]) > 0
+        ]
+        if candidates:
+            lines.append(
+                "**Optional review opportunities (estimates, not guaranteed savings)**"
+            )
+            for plan in candidates:
+                lines.append(
+                    f"- {plan['category']}: a 10% reduction would free about "
+                    f"{_format_money(plan['estimated_savings'])}; review actual "
+                    "purchases before deciding what is avoidable."
+                )
+            lines.append(
+                f"- A realistic initial savings target from these optional "
+                f"reductions is about {_format_money(estimated_savings)} for next "
+                f"month, or {_format_money(estimated_savings / Decimal('4'))} per week."
+            )
+        else:
+            lines.append(
+                "No optional spending category is clearly identifiable from the "
+                "recorded categories; no category cut is assumed."
+            )
+        large_category_changes = [
+            item for item in category_month_changes
+            if Decimal(item["change_percent"]) > Decimal("25")
+        ]
+        if large_category_changes:
+            lines.append(
+                "**Categories up more than 25% from the previous month "
+                "(review signals, not proof of waste)**"
+            )
+            for item in large_category_changes:
+                lines.append(
+                    f"- {item['category']}: {_format_money(item['current'])} "
+                    f"vs {_format_money(item['previous'])} "
+                    f"({Decimal(item['change_percent']):+.1f}%)."
+                )
+    else:
+        lines.append("No expenses are recorded for this month, so no category limits or cuts are estimated.")
+
+    if recurring_totals:
+        recurring_lines = [
+            f"{row['recurring_source__title']}: {_format_money(row['total'])} "
+            f"({row['transaction_count']} recorded transaction(s))"
+            for row in recurring_totals
+        ]
+        lines.append("**Identified recurring expenditure**\n- " + "\n- ".join(recurring_lines))
+    else:
+        lines.append(
+            "No recurring transactions are explicitly linked to recorded "
+            "transactions for this month."
+        )
+
+    budget_rows = list(
+        _budgets().filter(month=start.month, year=start.year)
+        .select_related("category")
+        .order_by("category__name")
+    )
+    if budget_rows:
+        budget_lines = []
+        for budget in budget_rows:
+            if budget.category_id:
+                spent = _sum_amounts(
+                    expenses.filter(category_id=budget.category_id)
+                )
+                budget_name = budget.category.name
+            else:
+                spent = total_expenses
+                budget_name = "Overall"
+            difference = spent - budget.amount
+            if difference > 0:
+                budget_lines.append(
+                    f"- {budget_name}: {_format_money(difference)} over its "
+                    f"{_format_money(budget.amount)} budget"
+                )
+            else:
+                budget_lines.append(
+                    f"- {budget_name}: {_format_money(spent)} of "
+                    f"{_format_money(budget.amount)} budget used"
+                )
+        lines.append("**Existing budget check**\n" + "\n".join(budget_lines))
+
+    if income:
+        extra_income = (income * Decimal("0.05")).quantize(Decimal("0.01"))
+        projected_income = income + extra_income
+        projected_rate = (
+            (projected_income - total_expenses)
+            * Decimal("100")
+            / projected_income
+        )
+        lines.append(
+            f"**Income scenario:** if your circumstances allow an additional "
+            f"5% income ({_format_money(extra_income)}), with expenditure unchanged "
+            f"your savings rate would be {projected_rate:.2f}%. This is a scenario, "
+            "not a prediction; consider suitable extra work or selling unused items "
+            "only if practical for you."
+        )
+    else:
+        lines.append(
+            "No income is recorded for this month, so an income-growth opportunity "
+            "or resulting savings rate cannot be personalized from your data."
+        )
+
+    projected_savings = savings + estimated_savings
+    lines.append(
+        f"**Next-month plan:** using {_format_money(income)} income and the "
+        f"suggested category limits, estimated savings would be "
+        f"{_format_money(projected_savings)} if income and other costs remain "
+        "unchanged. The reduction component is an estimate based on your records."
+    )
+
+    return {
+        "reply": "\n".join(lines),
+        "data": {
+            "period": label,
+            "days_in_month": days_in_month,
+            "total_income": str(income),
+            "total_expenses": str(total_expenses),
+            "savings": str(savings),
+            "savings_rate": str(savings_rate) if savings_rate is not None else None,
+            "average_daily_expense": str(average_daily.quantize(Decimal("0.01"))),
+            "category_breakdown": [
+                {
+                    "name": row["category__name"],
+                    "total": str(row["total"]),
+                    "percentage": str(
+                        row["total"] * Decimal("100") / total_expenses
+                        if total_expenses
+                        else Decimal("0.00")
+                    ),
+                }
+                for row in category_totals
+            ],
+            "category_month_changes": category_month_changes,
+            "highest_spending_category": top["category__name"] if top else None,
+            "previous_month_expenses": str(previous_total) if previous_count else None,
+            "month_to_month_change_percent": (
+                str(spending_change) if spending_change is not None else None
+            ),
+            "recurring_expenses": recurring_totals,
+            "next_month_budget": category_plans,
+            "estimated_monthly_savings_opportunity": str(estimated_savings),
+            "estimated_next_month_savings": str(projected_savings),
+            "is_estimate": True,
+        },
+        "sources": [],
+    }
+
+
 def budget_recommendations_response(query: str) -> dict[str, Any]:
+    if re.search(
+        r"\b(?:my|me|personal(?:ized)?|next month|future|upcoming|salary|income)\b",
+        query,
+        re.I,
+    ):
+        return monthly_savings_analysis_response(query)
     result = saving_suggestions_response(query, "budget_advice")
     if result["sources"]:
         result["reply"] = result["reply"].replace(
@@ -844,123 +1398,8 @@ def budget_recommendations_response(query: str) -> dict[str, Any]:
     return result
 
 
-def spending_analysis_response() -> dict[str, Any]:
-    today = timezone.localdate()
-    month_start = today.replace(day=1)
-    if month_start.month == 1:
-        previous_start = date(month_start.year - 1, 12, 1)
-    else:
-        previous_start = date(month_start.year, month_start.month - 1, 1)
-    current_total = _sum_amounts(
-        _transactions().filter(
-            transaction_type="expense",
-            date__gte=month_start,
-            date__lt=today + timedelta(days=1),
-        )
-    )
-    previous_end = date(
-        previous_start.year,
-        previous_start.month,
-        min(today.day, calendar.monthrange(previous_start.year, previous_start.month)[1]),
-    ) + timedelta(days=1)
-    previous_total = _sum_amounts(
-        _transactions().filter(
-            transaction_type="expense",
-            date__gte=previous_start,
-            date__lt=previous_end,
-        )
-    )
-    top = (
-        _transactions().filter(
-            transaction_type="expense",
-            date__gte=month_start,
-            date__lt=today + timedelta(days=1),
-        )
-        .values("category__name")
-        .annotate(total=Sum("amount"))
-        .order_by("-total")
-        .first()
-    )
-    category_breakdown = list(
-        _transactions().filter(
-            transaction_type="expense",
-            date__gte=month_start,
-            date__lt=today + timedelta(days=1),
-        )
-        .values("category__name")
-        .annotate(total=Sum("amount"))
-        .order_by("-total", "category__name")[:5]
-    )
-
-    if previous_total:
-        change = (current_total - previous_total) * Decimal("100") / previous_total
-        comparison = (
-            f"You've spent {_format_money(current_total)} this month so far, "
-            f"compared with {_format_money(previous_total)} over the same "
-            f"days last month "
-            f"({change:+.1f}% change)."
-        )
-    else:
-        comparison = (
-            f"You've spent {_format_money(current_total)} this month so far. "
-            "There is no comparable previous-month spending recorded."
-        )
-    budget_rows = list(
-        _budgets().filter(month=today.month, year=today.year)
-        .select_related("category")
-        .order_by("category__name")
-    )
-    if not budget_rows:
-        comparison += " No budget is set for this month, so I can't judge this against a limit."
-    else:
-        budget_lines = []
-        for budget in budget_rows:
-            spent = current_total
-            label = "overall"
-            if budget.category_id:
-                label = budget.category.name
-                spent = _sum_amounts(
-                    _transactions().filter(
-                        transaction_type="expense",
-                        category_id=budget.category_id,
-                        date__gte=month_start,
-                        date__lt=today + timedelta(days=1),
-                    )
-                )
-            remaining = budget.amount - spent
-            if remaining < 0:
-                budget_lines.append(
-                    f"{label}: {_format_money(abs(remaining))} over its "
-                    f"{_format_money(budget.amount)} budget"
-                )
-            else:
-                budget_lines.append(
-                    f"{label}: {_format_money(spent)} of "
-                    f"{_format_money(budget.amount)} used"
-                )
-        comparison += "\nBudget check:\n" + "\n".join(budget_lines)
-    if top:
-        comparison += (
-            f"\nYour top recorded category this month is "
-            f"{top['category__name']} at {_format_money(top['total'])}."
-        )
-    return {"reply": comparison, "data": {
-        "current_month": str(current_total),
-        "previous_month": str(previous_total),
-        "top_category": top["category__name"] if top else None,
-        "category_breakdown": [
-            {
-                "name": item["category__name"],
-                "total": str(item["total"]),
-                "percentage": str(
-                    item["total"] * Decimal("100") / current_total
-                    if current_total
-                    else Decimal("0.00")
-                ),
-            }
-            for item in category_breakdown
-        ],
-    }}
+def spending_analysis_response(query: str = "") -> dict[str, Any]:
+    return monthly_savings_analysis_response(query)
 
 
 def anomaly_detection_response() -> dict[str, Any]:
@@ -1027,11 +1466,37 @@ def finance_question_response(query: str) -> dict[str, Any]:
     return saving_suggestions_response(query, "finance_question")
 
 
+def view_receipts_response() -> dict[str, Any]:
+    records = list(
+        _transactions()
+        .exclude(receipt="")
+        .exclude(receipt__isnull=True)
+        .select_related("category")
+        .order_by("-receipt_uploaded_at", "-date", "-created_at", "-id")
+    )
+    if not records:
+        return {
+            "reply": (
+                "You haven't uploaded any receipts yet. "
+                "Upload a bill or receipt to view it here."
+            ),
+            "data": {"transactions": [], "receipts": []},
+        }
+    lines = [_transaction_detail_line(item) for item in records]
+    return {
+        "reply": "**Transactions with Receipts**\n" + "\n".join(lines),
+        "data": {
+            "transactions": [_transaction_payload(item) for item in records],
+            "receipts": [_receipt_dict(item) for item in records],
+        },
+    }
+
+
 def receipt_help_response() -> dict[str, Any]:
     return {
         "reply": (
-            "You can attach a JPG, JPEG, PNG, or PDF receipt while adding or "
-            "editing an expense on the BudgetBee expense form."
+            "You can attach JPG, JPEG, PNG, WEBP, GIF, PDF, CSV, text, DOCX, "
+            "XLSX, or PPTX files to Cashly or while editing an expense."
         )
     }
 
@@ -1046,9 +1511,19 @@ def _receipt_dict(item: Transaction) -> dict[str, Any]:
         "category": item.category.name,
         "amount": str(item.amount),
         "description": item.description,
+        "merchant": None,
         "payment_method": item.payment_method,
+        "notes": item.notes or None,
         "filename": receipt_name.rsplit("/", 1)[-1],
         "file_type": suffix,
+        "transaction_date": item.date.isoformat(),
+        "uploaded_at": (
+            item.receipt_uploaded_at.isoformat()
+            if item.receipt_uploaded_at
+            else None
+        ),
+        "bill_date": item.bill_date.isoformat() if item.bill_date else None,
+        "due_date": item.due_date.isoformat() if item.due_date else None,
         "view_url": reverse("tracker:receipt_view", args=[item.pk]),
         "download_url": reverse("tracker:receipt_download", args=[item.pk]),
     }
@@ -1056,16 +1531,96 @@ def _receipt_dict(item: Transaction) -> dict[str, Any]:
 
 def receipt_request_response(text: str) -> dict[str, Any]:
     normalized = text.casefold()
-    records = _transactions().filter(
-        transaction_type="expense",
+    all_expenses = (
+        _transactions()
+        .filter(transaction_type="expense")
+        .select_related("category")
+    )
+    records = all_expenses.filter(
         receipt__isnull=False,
-    ).exclude(receipt="").select_related("category").order_by("-date", "-created_at")
+    ).exclude(receipt="")
 
-    if "previous month" in normalized or "last month" in normalized:
+    upload_date_query = bool(
+        re.search(
+            r"\b(?:upload(?:ed|ing)?|add(?:ed)?|record(?:ed)?|put)\b",
+            normalized,
+        )
+    )
+    bill_date_query = bool(
+        re.search(r"\bbill date\b|\bdate printed\b|\bprinted date\b", normalized)
+    )
+    due_date_query = bool(
+        re.search(r"\bdue date\b|\bpayment deadline\b|\bdeadline\b", normalized)
+    )
+    payment_date_query = bool(
+        re.search(
+            r"\b(?:when did i pay|payment date|date i paid|when was .* paid)\b",
+            normalized,
+        )
+        and not due_date_query
+    )
+
+    if "this month" in normalized or "current month" in normalized:
+        today = timezone.localdate()
+        current_month_start = today.replace(day=1)
+        if current_month_start.month == 12:
+            next_month_start = date(current_month_start.year + 1, 1, 1)
+        else:
+            next_month_start = date(
+                current_month_start.year,
+                current_month_start.month + 1,
+                1,
+            )
+        date_field = "receipt_uploaded_at" if upload_date_query else "date"
+        date_start = (
+            timezone.make_aware(datetime.combine(current_month_start, datetime.min.time()))
+            if date_field == "receipt_uploaded_at"
+            else current_month_start
+        )
+        date_end = (
+            timezone.make_aware(datetime.combine(next_month_start, datetime.min.time()))
+            if date_field == "receipt_uploaded_at"
+            else next_month_start
+        )
+        records = records.filter(
+            **{
+                f"{date_field}__gte": date_start,
+                f"{date_field}__lt": date_end,
+            }
+        )
+        all_expenses = all_expenses.filter(
+            **{
+                f"{date_field}__gte": date_start,
+                f"{date_field}__lt": date_end,
+            }
+        )
+    elif "previous month" in normalized or "last month" in normalized:
         today = timezone.localdate()
         previous_month_end = today.replace(day=1)
         previous_month_start = (previous_month_end - timedelta(days=32)).replace(day=1)
-        records = records.filter(date__gte=previous_month_start, date__lt=previous_month_end)
+        date_field = "receipt_uploaded_at" if upload_date_query else "date"
+        date_start = (
+            timezone.make_aware(datetime.combine(previous_month_start, datetime.min.time()))
+            if date_field == "receipt_uploaded_at"
+            else previous_month_start
+        )
+        date_end = (
+            timezone.make_aware(datetime.combine(previous_month_end, datetime.min.time()))
+            if date_field == "receipt_uploaded_at"
+            else previous_month_end
+        )
+        records = records.filter(
+            **{
+                f"{date_field}__gte": date_start,
+                f"{date_field}__lt": date_end,
+            }
+        )
+        all_expenses = all_expenses.filter(
+            **{
+                f"{date_field}__gte": date_start,
+                f"{date_field}__lt": date_end,
+            }
+        )
     else:
         month_names = {name.casefold(): number for number, name in enumerate(calendar.month_name) if name}
         month_names.update({name[:3].casefold(): number for number, name in enumerate(calendar.month_name) if name})
@@ -1073,48 +1628,244 @@ def receipt_request_response(text: str) -> dict[str, Any]:
         if requested_month:
             year_match = re.search(r"\b(20\d{2})\b", normalized)
             year = int(year_match.group(1)) if year_match else timezone.localdate().year
-            records = records.filter(date__month=requested_month, date__year=year)
+            date_field = "receipt_uploaded_at" if upload_date_query else "date"
+            records = records.filter(
+                **{
+                    f"{date_field}__month": requested_month,
+                    f"{date_field}__year": year,
+                }
+            )
+            all_expenses = all_expenses.filter(
+                **{
+                    f"{date_field}__month": requested_month,
+                    f"{date_field}__year": year,
+                }
+            )
 
-    amount_match = extract_amount(text)
+    amount_match = None
+    if re.search(
+        r"(?:₹|rs\.?|inr|rupees)\s*[0-9][0-9,]*"
+        r"|(?:for|of|amount)\s*(?:₹|rs\.?|inr)?\s*[0-9][0-9,]*"
+        r"|[0-9][0-9,]*\s*(?:rupees|rs\.?|inr)\b"
+        r"|[0-9][0-9,]*\s*(?:bill|receipt)\b",
+        normalized,
+        re.I,
+    ):
+        amount_match = extract_amount(text)
     if amount_match:
         records = records.filter(amount=amount_match)
+        all_expenses = all_expenses.filter(amount=amount_match)
 
     category_keywords = [
         "grocery", "groceries", "food", "dining",
         "electric", "electricity", "utility", "utilities",
-        "shopping", "shop", "rent", "travel", "transport",
+        "internet", "supermarket", "shopping", "shop", "rent",
+        "travel", "transport",
         "entertainment", "subscription", "medical", "health",
     ]
-    matching_keyword = next((keyword for keyword in category_keywords if re.search(r"\b" + re.escape(keyword) + r"\w*", normalized)), None)
+    matching_keyword = next(
+        (
+            keyword
+            for keyword in category_keywords
+            if re.search(r"\b" + re.escape(keyword) + r"\w*", normalized)
+        ),
+        None,
+    )
     if matching_keyword:
-        records = records.filter(
-            Q(category__name__icontains=matching_keyword)
-            | Q(description__icontains=matching_keyword)
-        )
+        related_terms = {
+            "grocery": (
+                "grocery", "groceries", "supermarket", "grocery shop",
+                "grocery store",
+            ),
+            "groceries": (
+                "grocery", "groceries", "supermarket", "grocery shop",
+                "grocery store",
+            ),
+            "supermarket": (
+                "grocery", "groceries", "supermarket", "grocery shop",
+                "grocery store",
+            ),
+            "electric": (
+                "electricity", "electric", "utility", "utilities",
+                "power bill",
+            ),
+            "electricity": (
+                "electricity", "electric", "utility", "utilities",
+                "power bill",
+            ),
+            "utility": (
+                "electricity", "electric", "utility", "utilities",
+                "power bill",
+            ),
+            "utilities": (
+                "electricity", "electric", "utility", "utilities",
+                "power bill",
+            ),
+        }.get(matching_keyword, (matching_keyword,))
+        search_filter = Q()
+        if matching_keyword in {"grocery", "groceries", "supermarket"}:
+            search_filter |= Q(category__name__iexact="Groceries")
+        elif matching_keyword in {
+            "electric", "electricity", "utility", "utilities",
+        }:
+            search_filter |= Q(category__name__iexact="Bills & Utilities")
+        for term in related_terms:
+            search_filter |= (
+                Q(category__name__icontains=term)
+                | Q(description__icontains=term)
+                | Q(notes__icontains=term)
+                | Q(receipt__icontains=term)
+            )
+        records = records.filter(search_filter)
+        all_expenses = all_expenses.filter(search_filter)
 
-    explicit_id = re.search(r"(?:transaction|expense|entry|record)?\s*(?:id\s*)?#?\s*(\d+)\b", normalized)
+    explicit_id = re.search(
+        r"\b(?:transaction|expense|entry|record)\s*(?:id\s*)?#(\d+)\b"
+        r"|\b(?:transaction|expense|entry|record)\s+id\s*(\d+)\b"
+        r"|#(\d+)\b",
+        normalized,
+    )
     if explicit_id:
-        records = records.filter(pk=int(explicit_id.group(1)))
+        record_id = int(next(group for group in explicit_id.groups() if group))
+        records = records.filter(pk=record_id)
+        all_expenses = all_expenses.filter(pk=record_id)
 
-    matches = list(records[:25])
-    if not matches:
+    exact_description_matches = list(
+        all_expenses.filter(description__iregex=r".+")
+        .exclude(receipt="")
+        .exclude(receipt__isnull=True)
+        .values_list("description", flat=True)
+        .distinct()
+    )
+    exact_description = next(
+        (
+            description
+            for description in exact_description_matches
+            if description and description.casefold() in normalized
+        ),
+        None,
+    )
+    if exact_description:
+        records = records.filter(description__iexact=exact_description)
+        all_expenses = all_expenses.filter(description__iexact=exact_description)
+
+    transaction_matches = list(all_expenses.order_by("-date", "-created_at"))
+    if not transaction_matches:
         return {
-            "reply": "No matching uploaded bill or receipt was found for those transaction details.",
+            "reply": "I couldn't find a matching transaction or receipt in your records.",
             "data": {"receipts": []},
         }
+
+    receipt_matches = list(
+        all_expenses.filter(receipt__isnull=False)
+        .exclude(receipt="")
+        .order_by(
+            "-receipt_uploaded_at",
+            "-date",
+            "-created_at",
+        )
+    )
+    if not receipt_matches:
+        if len(transaction_matches) == 1:
+            item = transaction_matches[0]
+            return {
+                "reply": (
+                    "I found the transaction, but no bill or receipt "
+                    f"has been uploaded for {item.description or 'it'} yet."
+                ),
+                "data": {"receipts": []},
+            }
+        return {
+            "reply": "I found matching transactions, but none of them has a bill or receipt uploaded yet.",
+            "data": {"receipts": []},
+        }
+
+    if "oldest" in normalized:
+        records = list(
+            all_expenses.filter(receipt__isnull=False)
+            .exclude(receipt="")
+            .order_by("date", "created_at")
+        )
+    else:
+        records = receipt_matches
+
+    matches = list(records)
+    if not matches:
+        return {
+            "reply": "I couldn't find a matching transaction or receipt in your records.",
+            "data": {"receipts": []},
+        }
+    if re.search(r"\b(?:latest|last|most recent)\b", normalized):
+        item = matches[0]
+        matches = [item]
+
     if len(matches) == 1:
         item = matches[0]
+        receipt = _receipt_dict(item)
+        if upload_date_query:
+            date_label = (
+                timezone.localtime(item.receipt_uploaded_at).strftime(
+                    "%d %B %Y at %I:%M %p %Z"
+                )
+                if item.receipt_uploaded_at
+                else "Not recorded"
+            )
+            reply = (
+                f"**Receipt Upload Date**\nUploaded on: {date_label}\n"
+                f"{_transaction_detail_line(item)}"
+            )
+        elif bill_date_query:
+            date_label = f"{item.bill_date:%d %B %Y}" if item.bill_date else "Unavailable"
+            reply = (
+                f"**Bill Date**\nBill date: {date_label}\n"
+                f"{_transaction_detail_line(item)}"
+            )
+        elif due_date_query:
+            date_label = f"{item.due_date:%d %B %Y}" if item.due_date else "Unavailable"
+            reply = (
+                f"**Bill Due Date**\nDue date: {date_label}\n"
+                f"{_transaction_detail_line(item)}"
+            )
+        elif payment_date_query:
+            reply = (
+                f"**Payment Date**\n"
+                f"Payment/transaction date: {item.date:%d %B %Y}\n"
+                f"{_transaction_detail_line(item)}"
+            )
+        elif re.search(r"\b(?:amount|cost|price|worth)\b", normalized):
+            reply = (
+                f"**Receipt Amount**\n"
+                f"Amount: {_format_money(item.amount)}\n"
+                f"{_transaction_detail_line(item)}"
+            )
+        else:
+            reply = (
+                f"I found the matching {item.description or 'expense'} receipt.\n"
+                f"{_transaction_detail_line(item)}"
+            )
         return {
-            "reply": f"I found the matching {item.description or 'expense'} receipt.",
-            "data": {"receipts": [_receipt_dict(item)]},
-            "pending": {"workflow": "receipt_selection", "record_ids": [item.pk]},
+            "reply": reply,
+            "data": {"receipts": [receipt]},
+            "pending": {
+                "workflow": "receipt_selection",
+                "record_ids": [item.pk],
+                "context": matching_keyword,
+            },
         }
 
     record_ids = [item.pk for item in matches]
     return {
-        "reply": "I found several matching receipts. Reply with the number shown below to select one.",
+        "reply": (
+            "I found several matching receipts. Here are all matching records:\n"
+            + "\n".join(_transaction_detail_line(item) for item in matches)
+            + "\nReply with a transaction ID if you want to open one."
+        ),
         "data": {"receipts": [_receipt_dict(item) for item in matches]},
-        "pending": {"workflow": "receipt_selection", "record_ids": record_ids},
+        "pending": {
+            "workflow": "receipt_selection",
+            "record_ids": record_ids,
+            "context": matching_keyword,
+        },
     }
 
 
@@ -1183,6 +1934,29 @@ def _extract_explicit_payment_method(text: str) -> str | None:
         if any(re.search(rf"\b{re.escape(word)}\b", normalized) for word in words):
             return method
     return None
+
+
+def _extract_merchant(text: str) -> str | None:
+    normalized = text.strip()
+    match = re.search(
+        r"\b(?:from|at)\s+(?:the\s+)?(.+?)"
+        r"(?=\s+(?:using|via|paid|with|on|today|yesterday|for|this|last|current)\b"
+        r"|[,.!?]|$)",
+        normalized,
+        flags=re.I,
+    )
+    if not match:
+        return None
+    merchant = re.sub(r"\s+", " ", match.group(1)).strip(" .,!?")
+    if not merchant or len(merchant) > 255:
+        return None
+    if re.match(
+        r"(?:this|last|previous|current)\s+(?:day|week|month|year)\b",
+        merchant,
+        flags=re.I,
+    ):
+        return None
+    return merchant
 
 
 def _first_missing(pending: dict[str, Any]) -> str | None:
@@ -1291,18 +2065,19 @@ def _new_proposal(text: str, transaction_type: str) -> dict[str, Any]:
         text,
         flags=re.I,
     )
+    merchant = _extract_merchant(text)
+    description = (
+        explicit_description.group(1).strip()[:255]
+        if explicit_description
+        else merchant
+    )
     pending = {
         "transaction_type": transaction_type,
         "amount": str(amount) if amount is not None else None,
         "category_id": category.pk if category else None,
         "category_name": category.name if category else None,
-        "description": (
-            explicit_description.group(1).strip()[:255]
-            if explicit_description else None
-        ),
-        "description_answered": bool(
-            explicit_description and explicit_description.group(1).strip()
-        ),
+        "description": description,
+        "description_answered": bool(description),
         "date": (
             explicit_date.isoformat()
             if (explicit_date := _extract_explicit_date(text)) else None
@@ -1397,6 +2172,31 @@ def _save_pending_transaction(pending: dict[str, Any]) -> dict[str, Any]:
                 payment_method=payment_method,
                 notes="Added using Cashly after user confirmation.",
             )
+            receipt_document_id = pending.get("receipt_document_id")
+            if receipt_document_id:
+                receipt_document = CashlyDocument.objects.filter(
+                    pk=receipt_document_id,
+                    user=_current_user(),
+                ).first()
+                if receipt_document and receipt_document.file:
+                    try:
+                        with receipt_document.file.open("rb") as source:
+                            original_name = receipt_document.original_name or "receipt"
+                            receipt_name = default_storage.save(
+                                "receipts/" + original_name,
+                                ContentFile(source.read()),
+                            )
+                        saved_transaction.receipt = receipt_name
+                        saved_transaction.save(update_fields=["receipt"])
+                    except (OSError, ValidationError):
+                        saved_transaction.delete()
+                        return {
+                            "reply": (
+                                "The transaction could not be saved because the receipt "
+                                "file could not be attached. No transaction was saved."
+                            ),
+                            "pending": None,
+                        }
     except ValidationError as error:
         return {
             "reply": (
@@ -1422,6 +2222,18 @@ def _handle_pending(text: str, pending: dict[str, Any]) -> dict[str, Any]:
         record_ids = pending.get("record_ids", [])
         normalized = text.casefold().strip()
         selected = None
+        context_keyword = pending.get("context")
+
+        if re.search(r"\b(?:previous|last)\s+month\b", normalized):
+            context_text = f"show {context_keyword + ' ' if context_keyword else ''}bill from previous month"
+            return receipt_request_response(context_text)
+        if re.search(r"\b(?:show|find|view|open)\b.*\b(?:instead|grocery|groceries|electricity|shopping|rent|travel|food|dining)\b", normalized):
+            return receipt_request_response("show " + normalized)
+        if re.search(r"\b(?:show|list|display)\b.*\b(?:all|every)\b.*\b(?:bill|receipt)\b", normalized):
+            return receipt_request_response("show all bills")
+        if re.search(r"\b(?:show|find|display|view|open|list|retrieve)\b.*\b(?:bill|bills|receipt|receipts)\b", normalized):
+            return receipt_request_response(text)
+
         if normalized.isdigit():
             position = int(normalized)
             if 1 <= position <= len(record_ids):
@@ -1445,7 +2257,11 @@ def _handle_pending(text: str, pending: dict[str, Any]) -> dict[str, Any]:
             return {
                 "reply": f"I found the matching {selected.description or 'expense'} receipt.",
                 "data": {"receipts": [_receipt_dict(selected)]},
-                "pending": {"workflow": "receipt_selection", "record_ids": [selected.pk]},
+                "pending": {
+                    "workflow": "receipt_selection",
+                    "record_ids": [selected.pk],
+                    "context": context_keyword,
+                },
             }
         return {
             "reply": "Please reply with the number of the receipt you want.",
@@ -2642,11 +3458,111 @@ def _process_message(
     pending: dict[str, Any] | None = None,
     conversation_history: list[str] | None = None,
 ) -> dict[str, Any]:
+    normalized = text.casefold().strip()
+    if pending:
+        interrupt_intents = {
+            "balance",
+            "income_summary",
+            "daily_summary",
+            "weekly_summary",
+            "monthly_summary",
+            "yearly_summary",
+            "spending_summary",
+            "category_summary",
+            "transaction_history",
+            "net_savings_summary",
+            "saving_tips",
+            "budget_advice",
+            "spending_analysis",
+            "expense_forecast",
+            "anomaly_check",
+            "budgets_summary",
+            "savings_summary",
+            "payment_analysis",
+            "recurring_expenses",
+            "view_receipts",
+            "receipt_request",
+            "receipt_upload_date",
+            "receipt_bill_date",
+            "receipt_due_date",
+            "transaction_date_search",
+            "last_transaction",
+            "search_by_merchant",
+            "search_by_category",
+            "search_by_amount",
+            "add_income",
+            "add_expense",
+        }
+        intent_result = predict_intent(text)
+        intent = str(intent_result["label"])
+        confidence = float(intent_result["confidence"])
+        if (
+            intent in interrupt_intents
+            and confidence >= 0.55
+            and re.search(
+                r"\b(?:show|display|check|what|how|which|when|add|create|set|analyze|compare|now|history|balance|receipt|receipts|bill|bills|purchase|purchases|pay|paid|spent)\b",
+                normalized,
+            )
+            and not re.search(
+                r"\b(?:cancel|stop|discard|forget|never mind|edit|change|update|actually|yes|no)\b",
+                normalized,
+            )
+        ):
+            pending = None
+
     if pending:
         return _handle_pending(text, pending)
 
     contextual_intent = None
     context_text = ""
+    query_for_response = text
+    transaction_followup = bool(
+        re.fullmatch(
+            r"(?:and\s+)?(?:which payment method(?: did i use)?|"
+            r"what payment method did i use|which method did i use|"
+            r"what was the payment method|show(?: me)? its details|"
+            r"show(?: me)? all details of it|when was it|how much was it|"
+            r"when was it uploaded|what was its upload date)[?.!\s]*",
+            normalized,
+        )
+    )
+    if transaction_followup and conversation_history:
+        lookup_intents = {
+            "transaction_history",
+            "last_transaction",
+            "search_by_merchant",
+            "search_by_category",
+            "search_by_amount",
+            "transaction_date_search",
+            "receipt_request",
+            "receipt_upload_date",
+            "receipt_bill_date",
+            "receipt_due_date",
+        }
+        for previous_message in reversed(conversation_history):
+            previous_intent = str(predict_intent(previous_message)["label"])
+            if previous_intent in lookup_intents:
+                context_text = previous_message
+                query_for_response = f"{previous_message} {text}"
+                contextual_intent = (
+                    "receipt_request"
+                    if previous_intent in {
+                        "receipt_request",
+                        "receipt_upload_date",
+                        "receipt_bill_date",
+                        "receipt_due_date",
+                    }
+                    else "transaction_history"
+                )
+                break
+    if transaction_followup and query_for_response == text:
+        return {
+            "reply": (
+                "Which transaction are you asking about? Mention the shop, bill, "
+                "or transaction ID and I’ll check its recorded payment method."
+            )
+        }
+
     if conversation_history and re.match(
         r"^(?:and\b|what about\b|how about\b|then\b|same for\b)",
         text.casefold().strip(),
@@ -2681,7 +3597,7 @@ def _process_message(
     intent_result = (
         {"label": contextual_intent, "confidence": 1.0}
         if contextual_intent
-        else predict_intent(text)
+        else predict_intent(query_for_response)
     )
     intent = str(intent_result["label"])
     confidence = float(intent_result["confidence"])
@@ -2706,7 +3622,8 @@ def _process_message(
                 "- Check balances, daily/weekly/monthly/yearly reports, and category or payment analysis\n"
                 "- Create and review budgets and savings goals; record goal contributions\n"
                 "- Add, list, or delete recurring expenses\n"
-                "- Review spending patterns and locally sourced financial tips"
+                "- Review spending patterns and locally sourced financial tips\n"
+                "- Get savings opportunities and a next-month budget based on your recorded transactions"
             )
         }
     if intent == "balance":
@@ -2754,24 +3671,39 @@ def _process_message(
         return expense_summary_response(intent, text)
     if intent == "category_summary":
         return category_summary_response(text, context_text)
-    if intent == "transaction_history":
-        return transaction_history_response(text)
+    if intent == "transaction_date_search":
+        return _transaction_date_response(text)
+    if intent in {
+        "transaction_history",
+        "last_transaction",
+        "search_by_merchant",
+        "search_by_category",
+        "search_by_amount",
+    }:
+        return transaction_history_response(query_for_response)
     if intent == "saving_tips":
         return saving_suggestions_response(text, intent)
     if intent == "budget_advice":
         return budget_recommendations_response(text)
     if intent == "spending_analysis":
-        return spending_analysis_response()
+        return spending_analysis_response(query_for_response)
     if intent == "expense_forecast":
         return expense_forecast_response()
     if intent == "anomaly_check":
         return anomaly_detection_response()
     if intent == "finance_question":
         return finance_question_response(text)
+    if intent == "view_receipts":
+        return view_receipts_response()
     if intent == "receipt_help":
         return receipt_help_response()
-    if intent == "receipt_request":
-        return receipt_request_response(text)
+    if intent in {
+        "receipt_request",
+        "receipt_upload_date",
+        "receipt_bill_date",
+        "receipt_due_date",
+    }:
+        return receipt_request_response(query_for_response)
     if intent == "add_income":
         return add_income_response(text)
     if intent == "add_expense":
@@ -2785,11 +3717,183 @@ def _process_message(
     }
 
 
+def document_response(
+    text: str,
+    documents: list[dict[str, str]],
+) -> dict[str, Any]:
+    normalized = text.casefold()
+    names = [document["name"] for document in documents]
+    uploads = [
+        {
+            "id": document.get("id"),
+            "name": document.get("name"),
+            "status": document.get("status"),
+            "view_url": document.get("view_url"),
+            "download_url": document.get("download_url"),
+            "mime_type": document.get("mime_type"),
+            "size_bytes": document.get("size_bytes"),
+        }
+        for document in documents
+    ]
+    sections = [
+        f"[Document: {document['name']}]\n{document['text'][:8000]}"
+        for document in documents
+        if document.get("text")
+    ]
+    combined = "\n\n".join(sections)
+    if not combined:
+        return {
+            "reply": "The uploaded files did not contain readable text. Try a clearer PDF, image, or CSV.",
+            "data": {"attachments": names, "uploads": uploads},
+        }
+
+    if re.search(
+        r"\b(?:add|save|record|create)\b.*\b(?:bill|receipt|expense)\b",
+        normalized,
+    ) or re.search(
+        r"\b(?:expense)\b.*\b(?:this|uploaded|attachment)\b",
+        normalized,
+    ):
+        amount = extract_amount(combined)
+        if amount is None:
+            amount_match = re.search(
+                r"\b(?:total|amount|cost|balance)\b\s*(?:is|of|:)?\s*"
+                r"(?:₹|rs\.?|inr)?\s*([\d][\d,]*(?:\.\d{1,2})?)",
+                combined,
+                flags=re.I,
+            )
+            if amount_match:
+                try:
+                    amount = Decimal(amount_match.group(1).replace(",", ""))
+                except InvalidOperation:
+                    amount = None
+        extracted_date = _extract_explicit_date(combined)
+        category = None
+        category_candidates = (
+            ("Bills & Utilities", ("electricity", "power", "utility", "utilities", "water", "gas")),
+            ("Food & Dining", ("grocery", "groceries", "restaurant", "food")),
+            ("Transport", ("fuel", "petrol", "diesel", "transport", "uber", "taxi")),
+            ("Shopping", ("shopping", "clothing", "apparel")),
+            ("Health", ("hospital", "pharmacy", "medical", "medicine")),
+        )
+        combined_folded = combined.casefold()
+        for category_name, keywords in category_candidates:
+            if any(keyword in combined_folded or keyword in " ".join(names).casefold() for keyword in keywords):
+                category = Category.objects.filter(
+                    category_type="expense",
+                    name__iexact=category_name,
+                ).first()
+                if category:
+                    break
+        if category is None:
+            category = Category.objects.filter(
+                category_type="expense",
+            ).order_by("name").first()
+
+        description = "Electricity Bill" if "electricity" in combined_folded else (
+            "Grocery Bill" if "grocery" in combined_folded else "Uploaded Bill"
+        )
+        pending = {
+            "transaction_type": "expense",
+            "amount": str(amount) if amount is not None else None,
+            "category_id": category.pk if category else None,
+            "category_name": category.name if category else None,
+            "description": description,
+            "description_answered": True,
+            "date": extracted_date.isoformat() if extracted_date else None,
+            "payment_method": None,
+            "missing": None,
+            "awaiting_confirmation": False,
+            "receipt_document_id": int(documents[0]["id"]) if documents[0].get("id") else None,
+        }
+        pending["missing"] = _first_missing(pending)
+        result = _continue_proposal(pending)
+        result["data"] = {
+            "attachments": names,
+            "uploads": uploads,
+            **result.get("data", {}),
+        }
+        return result
+
+    if re.search(r"\b(?:total|amount|cost|price)\b", normalized):
+        amounts = re.findall(
+            r"(?:₹|rs\.?|inr|\$|€|£)\s*[\d][\d,]*(?:\.\d{1,2})?",
+            combined,
+            flags=re.IGNORECASE,
+        )
+        plain_numbers = re.findall(r"(?<![\w])(?:\d{1,3}(?:,\d{2,3})+|\d+(?:\.\d{1,2})?)(?![\w])", combined)
+        unique_amounts = list(dict.fromkeys(amounts or plain_numbers))[:20]
+        return {
+            "reply": (
+                "**Document amount information**\n"
+                + ("Found amounts: " + ", ".join(unique_amounts) if unique_amounts else "No clear currency amount was found.")
+                + "\n\nThis extraction is from the uploaded document only."
+            ),
+            "data": {"attachments": names, "uploads": uploads, "amounts": unique_amounts},
+        }
+
+    if re.search(r"\b(?:date|dates)\b", normalized):
+        dates = re.findall(
+            r"\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|"
+            r"\d{4}[/-]\d{1,2}[/-]\d{1,2}|"
+            r"\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{2,4})\b",
+            combined,
+            flags=re.IGNORECASE,
+        )
+        unique_dates = list(dict.fromkeys(dates))[:20]
+        return {
+            "reply": (
+                "**Document date information**\n"
+                + ("Found dates: " + ", ".join(unique_dates) if unique_dates else "No clear date was found.")
+                + "\n\nThis extraction is from the uploaded document only."
+            ),
+            "data": {"attachments": names, "uploads": uploads, "dates": unique_dates},
+        }
+
+    if re.search(r"\b(?:compare|comparison|versus| vs )\b", normalized) and len(documents) > 1:
+        summaries = []
+        for document in documents:
+            text_sample = re.sub(r"\s+", " ", document["text"][:1200]).strip()
+            summaries.append(f"{document['name']}:\n{text_sample}")
+        return {
+            "reply": "**Comparison · uploaded documents**\n\n" + "\n\n".join(summaries),
+            "data": {"attachments": names, "uploads": uploads},
+        }
+
+    if re.search(r"\b(?:summari\w*|summar\w*|show\w*|extract\w*|information\w*|document\w*|read\w*)\b", normalized):
+        summaries = []
+        for document in documents:
+            lines = [
+                re.sub(r"\s+", " ", line).strip()
+                for line in document["text"].splitlines()
+                if line.strip()
+            ]
+            preview = " ".join(lines[:12])
+            summaries.append(
+                f"**{document['name']}**\n"
+                + (preview[:1800] if preview else "No readable text was extracted.")
+            )
+        return {
+            "reply": "**Uploaded document information**\n\n" + "\n\n".join(summaries),
+            "data": {"attachments": names, "uploads": uploads},
+        }
+
+    return {
+        "reply": (
+            "**Uploaded document context**\n"
+            "Ask me to summarize it, show the information, extract dates, "
+            "or find totals and amounts."
+        ),
+        "data": {"attachments": names, "uploads": uploads},
+    }
+
+
 def process_message(
     text: str,
     pending: dict[str, Any] | None = None,
     conversation_history: list[str] | None = None,
     user=None,
+    uploaded_documents: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     if user is None or not getattr(user, "is_authenticated", False):
         return {
@@ -2797,6 +3901,34 @@ def process_message(
         }
     token = _CURRENT_USER.set(user)
     try:
+        if uploaded_documents and pending:
+            if (
+                not pending.get("receipt_document_id")
+                and uploaded_documents
+                and uploaded_documents[0].get("id")
+            ):
+                pending["receipt_document_id"] = int(uploaded_documents[0]["id"])
+            if text.casefold().strip(" .!?") == "summarize this uploaded document":
+                pending_result = _continue_proposal(pending)
+            else:
+                pending_result = _handle_pending(text, pending)
+            if uploaded_documents:
+                pending_result.setdefault("data", {})
+                pending_result["data"]["uploads"] = [
+                    {
+                        "id": document.get("id"),
+                        "name": document.get("name"),
+                        "status": document.get("status"),
+                        "view_url": document.get("view_url"),
+                        "download_url": document.get("download_url"),
+                        "mime_type": document.get("mime_type"),
+                        "size_bytes": document.get("size_bytes"),
+                    }
+                    for document in uploaded_documents
+                ]
+            return pending_result
+        if uploaded_documents:
+            return document_response(text, uploaded_documents)
         return _process_message(
             text,
             pending,

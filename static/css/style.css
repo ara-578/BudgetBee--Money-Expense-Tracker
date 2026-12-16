@@ -415,7 +415,7 @@ button, input, select, textarea {
 .transaction-table {
     width: 100%;
     border-collapse: collapse;
-    white-space: nowrap;
+    white-space: normal;
 }
 
 .transaction-table th {
@@ -2066,8 +2066,7 @@ body {
 
 .stat-card:hover,
 .analytics-card:hover,
-.table-card:hover,
-.form-card:hover {
+.table-card:hover {
     border-color: rgba(0, 229, 255, 0.42);
     box-shadow: 0 20px 50px rgba(0, 229, 255, 0.08), 0 18px 48px rgba(8, 7, 17, 0.2);
     transform: translateY(-3px);
@@ -3062,8 +3061,7 @@ body {
 
 .stat-card:hover,
 .analytics-card:hover,
-.table-card:hover,
-.form-card:hover {
+.table-card:hover {
     border-color: #c9ded1;
     box-shadow: 0 15px 34px rgba(27, 41, 34, 0.08);
     transform: translateY(-2px);
@@ -4117,17 +4115,9 @@ body {
 }
 
 .main-content::before {
-    animation: honeycomb-float 18s ease-in-out infinite alternate;
-    background-image: var(--honeycomb-art);
-    background-position: right clamp(18px, 5vw, 72px) top 92px;
-    background-repeat: no-repeat;
-    background-size: 210px 182px;
-    content: "";
-    inset: 0;
-    opacity: 0.2;
-    pointer-events: none;
-    position: absolute;
-    z-index: -1;
+    content: none;
+    display: none;
+    background: none;
 }
 
 .stat-card,
@@ -7291,7 +7281,6 @@ h4,
 .stat-card:hover,
 .analytics-card:hover,
 .table-card:hover,
-.form-card:hover,
 .analytics-panel:hover,
 .budget-summary-card:hover,
 .budget-category-card:hover,
@@ -10086,4 +10075,43 @@ h4,
         max-height: calc(100dvh - 80px);
         overflow-y: auto;
     }
+}
+
+/* Show the sidebar scrollbar only when its vertical navigation exceeds the viewport. */
+.sidebar {
+    height: 100vh;
+    height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: rgba(107, 132, 116, 0.58) transparent;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+}
+
+.sidebar::-webkit-scrollbar {
+    width: 6px;
+}
+
+.sidebar::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar::-webkit-scrollbar-thumb {
+    background: rgba(107, 132, 116, 0.58);
+    border-radius: 999px;
+}
+
+.sidebar .navigation {
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow: visible;
+    width: 100%;
+}
+
+.sidebar .nav-link {
+    box-sizing: border-box;
+    flex-shrink: 0;
+    min-width: 0;
+    width: 100%;
 }

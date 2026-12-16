@@ -9,11 +9,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const chat = document.querySelector(".cashly-chat");
     const chatToggle = document.getElementById("cashlyToggle");
     const chatBody = document.getElementById("cashlyChatBody");
+    const attachmentInput = document.getElementById("cashlyFileInput");
+    const attachmentPreviews = document.getElementById("cashlyFilePreview");
+    const attachmentName = document.getElementById("cashlyFileName");
+    const attachmentRemove = document.getElementById("cashlyFileRemove");
+    let selectedFiles = [];
 
     if (!page || !form || !input || !sendButton || !messages || !typing) return;
 
     const apiUrl = page.dataset.apiUrl;
     const clearUrl = page.dataset.clearUrl;
+    const historyUrl = page.dataset.historyUrl;
+    const newChatUrl = page.dataset.newChatUrl;
+    const deleteUrlTemplate = page.dataset.deleteUrlTemplate;
 
     if (chat && chatToggle && chatBody) {
         chatToggle.addEventListener("click", () => {
@@ -51,9 +59,41 @@ document.addEventListener("DOMContentLoaded", () => {
         messages.scrollTop = messages.scrollHeight;
     }
 
-    function addMessage(text, role) {
+    function createMessageMenu(role) {
+        const menuWrap = document.createElement("div");
+        menuWrap.className = "cashly-msg-menu-wrap";
+        const menuButton = document.createElement("button");
+        menuButton.type = "button";
+        menuButton.className = "cashly-msg-menu-btn";
+        menuButton.setAttribute("aria-label", "Message options");
+        menuButton.setAttribute("aria-expanded", "false");
+        menuButton.textContent = "⋮";
+        const menu = document.createElement("div");
+        menu.className = "cashly-msg-menu";
+        menu.setAttribute("role", "menu");
+        menu.hidden = true;
+        if (role === "assistant") {
+            const copyButton = document.createElement("button");
+            copyButton.type = "button";
+            copyButton.className = "cashly-copy-btn";
+            copyButton.setAttribute("role", "menuitem");
+            copyButton.textContent = "Copy response";
+            menu.appendChild(copyButton);
+        }
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.className = "cashly-delete-msg-btn is-danger";
+        deleteButton.setAttribute("role", "menuitem");
+        deleteButton.textContent = "Delete message";
+        menu.appendChild(deleteButton);
+        menuWrap.append(menuButton, menu);
+        return menuWrap;
+    }
+
+    function addMessage(text, role, messageId = null, createdAt = null) {
         const row = document.createElement("div");
         row.className = `cashly-message ${role === "user" ? "user-row" : "assistant-row"}`;
+        if (messageId) row.dataset.messageId = String(messageId);
 
         if (role === "assistant") {
             const avatar = document.createElement("img");
@@ -73,18 +113,53 @@ document.addEventListener("DOMContentLoaded", () => {
             content.appendChild(name);
         }
 
+        const bubbleWrap = document.createElement("div");
+        bubbleWrap.className = "cashly-bubble-wrap";
         const bubble = document.createElement("div");
         bubble.className = "cashly-bubble";
         bubble.textContent = text;
         if (role === "assistant" && window.CashlyFormat) {
             window.CashlyFormat.formatBubble(bubble);
         }
-        content.appendChild(bubble);
+        bubbleWrap.appendChild(bubble);
+
+        if (messageId) {
+            const menuWrap = document.createElement("div");
+            menuWrap.className = "cashly-msg-menu-wrap";
+            const menuButton = document.createElement("button");
+            menuButton.type = "button";
+            menuButton.className = "cashly-msg-menu-btn";
+            menuButton.setAttribute("aria-label", "Message options");
+            menuButton.setAttribute("aria-expanded", "false");
+            menuButton.textContent = "⋮";
+            const menu = document.createElement("div");
+            menu.className = "cashly-msg-menu";
+            menu.setAttribute("role", "menu");
+            menu.hidden = true;
+            if (role === "assistant") {
+                const copyButton = document.createElement("button");
+                copyButton.type = "button";
+                copyButton.className = "cashly-copy-btn";
+                copyButton.setAttribute("role", "menuitem");
+                copyButton.textContent = "Copy response";
+                menu.appendChild(copyButton);
+            }
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "cashly-delete-msg-btn is-danger";
+            deleteButton.setAttribute("role", "menuitem");
+            deleteButton.textContent = "Delete message";
+            menu.append(deleteButton);
+            menuWrap.append(menuButton, menu);
+            bubbleWrap.appendChild(menuWrap);
+        }
+        content.appendChild(bubbleWrap);
 
         const time = document.createElement("time");
         time.className = "cashly-message-time";
-        time.dateTime = new Date().toISOString();
-        time.textContent = new Date().toLocaleTimeString([], {
+        const timestamp = createdAt ? new Date(createdAt) : new Date();
+        time.dateTime = timestamp.toISOString();
+        time.textContent = timestamp.toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit"
         });
@@ -127,6 +202,66 @@ document.addEventListener("DOMContentLoaded", () => {
 
         content.appendChild(chart);
         scrollToLatest();
+    }
+
+    function formatFileSize(size) {
+        if (size < 1024 * 1024) return `${Math.max(1, Math.round(size / 1024))} KB`;
+        return `${(size / (1024 * 1024)).toFixed(1)} MB`;
+    }
+
+    function renderAttachmentPreviews() {
+        if (!attachmentPreviews) return;
+        if (!selectedFiles.length) {
+            attachmentPreviews.hidden = true;
+            if (attachmentName) attachmentName.textContent = "";
+            return;
+        }
+        if (attachmentName) {
+            attachmentName.textContent = selectedFiles
+                .map(file => `${file.name} (${formatFileSize(file.size)})`)
+                .join(", ");
+        }
+        attachmentPreviews.hidden = false;
+    }
+
+    function addSelectedFiles(files) {
+        const allowed = new Set([
+            ".pdf", ".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff",
+            ".avif", ".heic", ".heif", ".csv", ".txt", ".md", ".json", ".xml",
+            ".html", ".htm", ".rtf", ".docx", ".xlsx", ".pptx"
+        ]);
+        const next = [];
+        Array.from(files).forEach(file => {
+            const extension = "." + file.name.split(".").pop().toLowerCase();
+            if (!allowed.has(extension) || file.size > 25 * 1024 * 1024) return;
+            next.push(file);
+        });
+        const combined = [...selectedFiles, ...next].slice(0, 5);
+        selectedFiles = combined;
+        renderAttachmentPreviews();
+    }
+
+    if (attachmentInput) {
+        attachmentInput.addEventListener("change", () => addSelectedFiles(attachmentInput.files));
+    }
+    if (attachmentRemove) {
+        attachmentRemove.addEventListener("click", () => {
+            selectedFiles = [];
+            if (attachmentInput) attachmentInput.value = "";
+            renderAttachmentPreviews();
+        });
+    }
+    if (form) {
+        ["dragenter", "dragover"].forEach(type => form.addEventListener(type, event => {
+            event.preventEventDefault?.();
+            event.preventDefault();
+            form.classList.add("is-dragging");
+        }));
+        ["dragleave", "drop"].forEach(type => form.addEventListener(type, event => {
+            event.preventDefault();
+            form.classList.remove("is-dragging");
+        }));
+        form.addEventListener("drop", event => addSelectedFiles(event.dataTransfer?.files || []));
     }
 
     function formatRupees(val) {
@@ -177,6 +312,90 @@ document.addEventListener("DOMContentLoaded", () => {
         scrollToLatest();
     }
 
+    function addUploadedFileCards(content, uploads) {
+        if (!Array.isArray(uploads) || !uploads.length) return;
+        const list = document.createElement("div");
+        list.className = "cashly-uploaded-list";
+        uploads.forEach(upload => {
+            if (!upload) return;
+            const card = document.createElement("article");
+            card.className = "cashly-uploaded-card";
+            const preview = document.createElement("div");
+            preview.className = "cashly-uploaded-preview";
+            const mime = (upload.mime_type || "").toLowerCase();
+            if (mime.startsWith("image/")) {
+                const image = document.createElement("img");
+                image.src = upload.view_url;
+                image.alt = upload.name || "Uploaded bill";
+                preview.appendChild(image);
+            } else if (mime === "application/pdf") {
+                const frame = document.createElement("iframe");
+                frame.src = `${upload.view_url}#toolbar=0`;
+                frame.title = upload.name || "Uploaded PDF bill";
+                preview.appendChild(frame);
+            } else {
+                preview.textContent = "FILE";
+            }
+            const details = document.createElement("div");
+            details.className = "cashly-uploaded-details";
+            const title = document.createElement("strong");
+            title.textContent = upload.name || "Uploaded bill";
+            const meta = document.createElement("span");
+            meta.textContent = `${formatFileSize(upload.size_bytes || 0)} · ${upload.status || "uploaded"}`;
+            details.append(title, meta);
+            const actions = document.createElement("div");
+            actions.className = "cashly-uploaded-actions";
+            const view = document.createElement("a");
+            view.href = upload.view_url;
+            view.target = "_blank";
+            view.rel = "noopener";
+            view.textContent = "View";
+            const download = document.createElement("a");
+            download.href = upload.download_url;
+            download.textContent = "Download";
+            actions.append(view, download);
+            card.append(preview, details, actions);
+            list.appendChild(card);
+        });
+        content.appendChild(list);
+        scrollToLatest();
+    }
+
+    function addLocalAttachmentPreviews(row, files) {
+        if (!row || !Array.isArray(files) || !files.length) return;
+        const bubbleWrap = row.querySelector(".cashly-bubble-wrap");
+        if (!bubbleWrap) return;
+        const list = document.createElement("div");
+        list.className = "cashly-uploaded-list";
+        files.forEach(file => {
+            const card = document.createElement("article");
+            card.className = "cashly-uploaded-card";
+            const preview = document.createElement("div");
+            preview.className = "cashly-uploaded-preview";
+            if (file.type.startsWith("image/")) {
+                const image = document.createElement("img");
+                image.src = URL.createObjectURL(file);
+                image.alt = file.name;
+                image.onload = () => URL.revokeObjectURL(image.src);
+                preview.appendChild(image);
+            } else if (file.type === "application/pdf") {
+                preview.textContent = "PDF";
+            } else {
+                preview.textContent = "FILE";
+            }
+            const details = document.createElement("div");
+            details.className = "cashly-uploaded-details";
+            const title = document.createElement("strong");
+            title.textContent = file.name;
+            const meta = document.createElement("span");
+            meta.textContent = formatFileSize(file.size);
+            details.append(title, meta);
+            card.append(preview, details);
+            list.appendChild(card);
+        });
+        bubbleWrap.appendChild(list);
+    }
+
     function addReceiptCards(content, receipts) {
         const list = document.createElement("div");
         list.className = "cashly-receipt-list";
@@ -210,7 +429,13 @@ document.addEventListener("DOMContentLoaded", () => {
             meta.textContent = `${receipt.date} · ${receipt.category} · ${formatRupees(receipt.amount)}`;
             const filename = document.createElement("small");
             filename.textContent = receipt.filename || "";
-            details.append(title, meta, filename);
+            const uploadDate = document.createElement("small");
+            uploadDate.textContent = `Uploaded: ${receipt.uploaded_at || "Unavailable"}`;
+            const billDate = document.createElement("small");
+            billDate.textContent = `Bill date: ${receipt.bill_date || "Unavailable"}`;
+            const dueDate = document.createElement("small");
+            dueDate.textContent = `Due date: ${receipt.due_date || "Unavailable"}`;
+            details.append(title, meta, filename, uploadDate, billDate, dueDate);
 
             const actions = document.createElement("div");
             actions.className = "cashly-receipt-actions";
@@ -250,6 +475,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const btns = document.createElement("div");
             btns.className = "cashly-tx-item-actions";
+            const detailsBtn = document.createElement("button");
+            detailsBtn.type = "button";
+            detailsBtn.textContent = "Details";
+            detailsBtn.addEventListener("click", () => sendMessage(`Show details of transaction #${tx.id}`, "Transaction details"));
             const editBtn = document.createElement("button");
             editBtn.type = "button";
             editBtn.textContent = "Edit";
@@ -259,7 +488,7 @@ document.addEventListener("DOMContentLoaded", () => {
             delBtn.className = "is-danger";
             delBtn.textContent = "Delete";
             delBtn.addEventListener("click", () => sendMessage(`Delete transaction #${tx.id}`, "Delete transaction"));
-            btns.append(editBtn, delBtn);
+            btns.append(detailsBtn, editBtn, delBtn);
 
             item.append(info, btns);
             list.appendChild(item);
@@ -308,13 +537,14 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     async function postJson(url, payload) {
+        const isForm = payload instanceof FormData;
         const response = await fetch(url, {
             method: "POST",
-            headers: {
+            headers: isForm ? {"X-CSRFToken": csrfToken()} : {
                 "Content-Type": "application/json",
                 "X-CSRFToken": csrfToken()
             },
-            body: JSON.stringify(payload)
+            body: isForm ? payload : JSON.stringify(payload)
         });
         const data = await response.json();
         if (!response.ok) {
@@ -323,12 +553,56 @@ document.addEventListener("DOMContentLoaded", () => {
         return data;
     }
 
+    function postMultipart(url, formData) {
+        const progress = document.getElementById("cashlyUploadProgress");
+        const progressBar = document.getElementById("cashlyUploadProgressBar");
+        if (progress) progress.hidden = false;
+        if (progressBar) progressBar.value = 0;
+        return new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("POST", url, true);
+            xhr.setRequestHeader("X-CSRFToken", csrfToken());
+            xhr.upload.addEventListener("progress", event => {
+                if (!event.lengthComputable || !progressBar) return;
+                progressBar.value = Math.round((event.loaded / event.total) * 100);
+            });
+            xhr.addEventListener("load", () => {
+                let data = {};
+                try {
+                    data = JSON.parse(xhr.responseText);
+                } catch (error) {
+                    data = { error: "Cashly could not read the upload response." };
+                }
+                if (progress) progress.hidden = true;
+                if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+                else reject(new Error(data.reply || data.error || "The upload failed."));
+            });
+            xhr.addEventListener("error", () => {
+                if (progress) progress.hidden = true;
+                reject(new Error("A network error interrupted the upload."));
+            });
+            xhr.addEventListener("abort", () => {
+                if (progress) progress.hidden = true;
+                reject(new Error("The upload was cancelled."));
+            });
+            xhr.send(formData);
+        });
+    }
+
     async function sendMessage(rawMessage, displayMessage = null) {
         const message = rawMessage.trim();
-        if (!message || sendButton.disabled) return;
+        if ((!message && selectedFiles.length === 0) || sendButton.disabled) return;
+        const filesToSend = [...selectedFiles];
+        const attachmentLabel = filesToSend.length
+            ? ` · ${filesToSend.length} attachment${filesToSend.length === 1 ? "" : "s"}`
+            : "";
 
         messages.querySelectorAll(".cashly-response-actions").forEach(node => node.remove());
-        addMessage(displayMessage || message, "user");
+        const userRow = addMessage(
+            displayMessage || message || "Summarize the uploaded document." + attachmentLabel,
+            "user"
+        ).closest(".cashly-message");
+        addLocalAttachmentPreviews(userRow, filesToSend);
         input.value = "";
         input.disabled = true;
         sendButton.disabled = true;
@@ -336,7 +610,15 @@ document.addEventListener("DOMContentLoaded", () => {
         scrollToLatest();
 
         try {
-            const data = await postJson(apiUrl, { message });
+            let data;
+            if (filesToSend.length) {
+                const formData = new FormData();
+                formData.append("message", message);
+                filesToSend.forEach(file => formData.append("attachments", file));
+                data = await postMultipart(apiUrl, formData);
+            } else {
+                data = await postJson(apiUrl, { message });
+            }
             messages.querySelectorAll(".cashly-response-actions").forEach(node => node.remove());
             if (data.cleared) {
                 const coinField = messages.querySelector(".cashly-coin-field");
@@ -344,7 +626,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     if (child !== typing && child !== coinField) child.remove();
                 });
             }
-            const assistantContent = addMessage(data.reply, "assistant");
+            if (data.user_message_id && userRow) {
+                userRow.dataset.messageId = String(data.user_message_id);
+                const menuWrap = createMessageMenu("user");
+                userRow.querySelector(".cashly-bubble-wrap")?.appendChild(menuWrap);
+            }
+            const assistantContent = addMessage(data.reply, "assistant", data.assistant_message_id);
             if (data.data && data.data.transaction_preview) {
                 addTransactionPreviewCard(assistantContent, data.data.transaction_preview);
             }
@@ -364,6 +651,13 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             if (
                 data.data
+                && Array.isArray(data.data.uploads)
+                && data.data.uploads.length
+            ) {
+                addUploadedFileCards(assistantContent, data.data.uploads);
+            }
+            if (
+                data.data
                 && Array.isArray(data.data.category_breakdown)
                 && data.data.category_breakdown.length
             ) {
@@ -379,6 +673,9 @@ document.addEventListener("DOMContentLoaded", () => {
             typing.hidden = true;
             input.disabled = false;
             sendButton.disabled = false;
+                selectedFiles = [];
+                if (attachmentInput) attachmentInput.value = "";
+                renderAttachmentPreviews();
             input.focus();
             scrollToLatest();
         }
@@ -392,27 +689,379 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".cashly-prompts [data-message]").forEach(button => {
         button.addEventListener("click", () => sendMessage(button.dataset.message || ""));
     });
+    document.querySelectorAll(".cashly-prompts [data-upload-prompt]").forEach(button => {
+        button.addEventListener("click", () => {
+            if (attachmentInput) {
+                attachmentInput.click();
+            }
+        });
+    });
 
-    if (clearButton) {
-        clearButton.addEventListener("click", async () => {
-            clearButton.disabled = true;
+    const modal = document.getElementById("cashlyConfirmModal");
+    const modalTitle = document.getElementById("cashlyModalTitle");
+    const modalDesc = document.getElementById("cashlyModalDesc");
+    const modalCancel = document.getElementById("cashlyModalCancel");
+    const modalConfirm = document.getElementById("cashlyModalConfirm");
+    let modalAction = null;
+
+    function showConfirmation(title, description, label, action) {
+        if (!modal) return;
+        modalTitle.textContent = title;
+        modalDesc.textContent = description;
+        modalConfirm.textContent = label;
+        modalAction = action;
+        modal.hidden = false;
+        modalConfirm.focus();
+    }
+
+    function closeConfirmation() {
+        if (modal) modal.hidden = true;
+        modalAction = null;
+    }
+
+    if (modalCancel) modalCancel.addEventListener("click", closeConfirmation);
+    if (modal) modal.addEventListener("click", event => {
+        if (event.target === modal) closeConfirmation();
+    });
+    if (modalConfirm) modalConfirm.addEventListener("click", async () => {
+        if (typeof modalAction === "function") await modalAction();
+        closeConfirmation();
+    });
+
+    async function clearConversation() {
+        try {
+            const data = await postJson(clearUrl, {});
+            const coinField = messages.querySelector(".cashly-coin-field");
+            Array.from(messages.children).forEach(child => {
+                if (child !== typing && child !== coinField) child.remove();
+            });
+            showToast(data.reply || "Conversation cleared.");
+        } catch (error) {
+            showToast(error.message || "Chat history could not be cleared.", true);
+        }
+    }
+
+    function requestClearConfirmation() {
+        showConfirmation(
+            "Clear Entire Conversation?",
+            "This hides all messages in this chat. Your income, expenses, budgets, and receipts will remain unchanged.",
+            "Clear Conversation",
+            clearConversation
+        );
+    }
+
+    [clearButton, document.getElementById("cashlyClearTop")].forEach(button => {
+        if (button) button.addEventListener("click", requestClearConfirmation);
+    });
+
+    function showToast(text, isError = false) {
+        const toast = document.getElementById("cashlyToast");
+        if (!toast) return;
+        toast.textContent = text;
+        toast.classList.toggle("is-error", isError);
+        toast.hidden = false;
+        window.clearTimeout(showToast.timer);
+        showToast.timer = window.setTimeout(() => { toast.hidden = true; }, 3200);
+    }
+
+    async function deleteMessage(row) {
+        const messageId = row?.dataset.messageId;
+        if (!messageId) return;
+        showConfirmation(
+            "Delete this message?",
+            "Only this chat message will be removed. Your financial transactions and receipts will not change.",
+            "Delete Message",
+            async () => {
+                try {
+                    const url = deleteUrlTemplate.replace("/0/", `/${messageId}/`);
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRFToken": csrfToken()
+                        },
+                        body: "{}"
+                    });
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.error || "Message could not be deleted.");
+                    row.classList.add("is-deleting");
+                    window.setTimeout(() => row.remove(), 160);
+                    showToast("Message deleted.");
+                } catch (error) {
+                    showToast(error.message || "Message could not be deleted.", true);
+                }
+            }
+        );
+    }
+
+    messages.addEventListener("click", async event => {
+        const menuButton = event.target.closest(".cashly-msg-menu-btn");
+        if (menuButton) {
+            const wrap = menuButton.closest(".cashly-msg-menu-wrap");
+            const menu = wrap.querySelector(".cashly-msg-menu");
+            const opening = menu.hidden;
+            messages.querySelectorAll(".cashly-msg-menu").forEach(item => {
+                item.hidden = true;
+                item.previousElementSibling?.setAttribute("aria-expanded", "false");
+                item.parentElement?.classList.remove("is-open");
+            });
+            menu.hidden = !opening;
+            menuButton.setAttribute("aria-expanded", String(opening));
+            wrap.classList.toggle("is-open", opening);
+            return;
+        }
+
+        const copyButton = event.target.closest(".cashly-copy-btn");
+        if (copyButton) {
+            const bubble = copyButton.closest(".cashly-bubble-wrap")?.querySelector(".cashly-bubble");
+            if (bubble) {
+                try {
+                    await navigator.clipboard.writeText(bubble.innerText);
+                    showToast("Response copied.");
+                } catch (error) {
+                    showToast("Copy failed.", true);
+                }
+            }
+            return;
+        }
+
+        const deleteButton = event.target.closest(".cashly-delete-msg-btn");
+        if (deleteButton) deleteMessage(deleteButton.closest(".cashly-message"));
+    });
+
+    document.addEventListener("click", event => {
+        if (!event.target.closest(".cashly-msg-menu-wrap")) {
+            messages.querySelectorAll(".cashly-msg-menu").forEach(menu => {
+                menu.hidden = true;
+                menu.previousElementSibling?.setAttribute("aria-expanded", "false");
+                menu.parentElement?.classList.remove("is-open");
+            });
+        }
+    });
+
+    const moreButton = document.getElementById("cashlyMoreBtn");
+    const moreMenu = document.getElementById("cashlyMoreMenu");
+    if (moreButton && moreMenu) {
+        moreButton.addEventListener("click", () => {
+            moreMenu.hidden = !moreMenu.hidden;
+            moreButton.setAttribute("aria-expanded", String(!moreMenu.hidden));
+        });
+        document.getElementById("cashlyClear")?.addEventListener("click", () => {
+            moreMenu.hidden = true;
+            moreButton.setAttribute("aria-expanded", "false");
+            requestClearConfirmation();
+        });
+    }
+
+    const newChatButton = document.getElementById("cashlyNewChat");
+    if (newChatButton && newChatUrl) {
+        newChatButton.addEventListener("click", async () => {
             try {
-                const data = await postJson(clearUrl, {});
+                await postJson(newChatUrl, {});
                 const coinField = messages.querySelector(".cashly-coin-field");
                 Array.from(messages.children).forEach(child => {
                     if (child !== typing && child !== coinField) child.remove();
                 });
-                addMessage(data.reply, "assistant");
+                if (coinField) {
+                    const welcome = document.createElement("section");
+                    welcome.className = "cashly-welcome";
+                    welcome.setAttribute("aria-label", "Welcome from Cashly");
+                    welcome.innerHTML = `
+                        <div class="cashly-welcome-mascot">
+                            <span class="cashly-welcome-ring" aria-hidden="true"></span>
+                            <img class="cashly-message-avatar" src="${page.dataset.robotUrl}" alt="Cashly robot mascot">
+                            <span class="cashly-welcome-status" aria-label="Cashly is online"></span>
+                        </div>
+                        <div class="cashly-welcome-copy">
+                            <span class="cashly-welcome-kicker">Cashly is online</span>
+                            <h2>Good to see you</h2>
+                            <p>I’m ready to help you record money, understand spending, and review your BudgetBee finances.</p>
+                        </div>`;
+                    messages.insertBefore(welcome, typing);
+                }
+                showToast("New conversation started.");
+                input.focus();
             } catch (error) {
-                addMessage(error.message || "Chat history could not be cleared.", "assistant");
-            } finally {
-                clearButton.disabled = false;
+                showToast(error.message || "Could not start a new conversation.", true);
             }
         });
     }
 
+    const searchToggle = document.getElementById("cashlySearchToggle");
+    const searchBar = document.getElementById("cashlySearchBar");
+    const searchInput = document.getElementById("cashlySearchInput");
+    const searchClear = document.getElementById("cashlySearchClear");
+    if (searchToggle && searchBar) {
+        searchToggle.addEventListener("click", () => {
+            searchBar.hidden = !searchBar.hidden;
+            searchToggle.setAttribute("aria-expanded", String(!searchBar.hidden));
+            if (!searchBar.hidden) searchInput?.focus();
+        });
+        searchInput?.addEventListener("input", () => {
+            const query = searchInput.value.trim().toLowerCase();
+            messages.querySelectorAll(".cashly-message").forEach(row => {
+                row.hidden = Boolean(query) && !row.textContent.toLowerCase().includes(query);
+            });
+        });
+        searchClear?.addEventListener("click", () => {
+            if (searchInput) searchInput.value = "";
+            messages.querySelectorAll(".cashly-message").forEach(row => { row.hidden = false; });
+            searchInput?.focus();
+        });
+    }
+
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            form.requestSubmit();
+        }
+    });
+    input.addEventListener("input", () => {
+        input.style.height = "auto";
+        input.style.height = `${Math.min(input.scrollHeight, 110)}px`;
+    });
+
+    const voiceButton = document.getElementById("cashlyVoiceBtn");
+    const voiceCancelButton = document.getElementById("cashlyVoiceCancelBtn");
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition = null;
+    let recording = false;
+    let finalTranscript = "";
+    let voiceBaseText = "";
+
+    function setRecordingState(active) {
+        recording = active;
+        if (voiceCancelButton) voiceCancelButton.hidden = !active;
+        if (!voiceButton) return;
+        voiceButton.classList.toggle("is-recording", active);
+        voiceButton.setAttribute(
+            "aria-label",
+            active ? "Stop voice recording" : "Start voice input",
+        );
+        voiceButton.title = active ? "Stop voice recording" : "Start voice input";
+        voiceButton.innerHTML = active
+            ? '<span aria-hidden="true">■</span>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>';
+    }
+
+    voiceCancelButton?.addEventListener("click", () => {
+        if (recognition) recognition.abort?.();
+        recognition?.stop();
+        input.value = voiceBaseText;
+        input.dispatchEvent(new Event("input"));
+        finalTranscript = "";
+        voiceBaseText = "";
+        setRecordingState(false);
+        showToast("Voice recording cancelled.");
+    });
+
+    if (voiceButton) {
+        if (!SpeechRecognition) {
+            voiceButton.disabled = true;
+            voiceButton.title = "Voice input is not supported by this browser";
+            voiceButton.setAttribute("aria-label", "Voice input unavailable");
+        } else {
+            voiceButton.addEventListener("click", async () => {
+                if (recording) {
+                    recognition?.stop();
+                    setRecordingState(false);
+                    return;
+                }
+                if (!navigator.mediaDevices?.getUserMedia) {
+                    showToast("Microphone access is unavailable in this browser.", true);
+                    return;
+                }
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                    stream.getTracks().forEach(track => track.stop());
+                    if (!recognition) {
+                        recognition = new SpeechRecognition();
+                        recognition.lang = document.documentElement.lang || "en-IN";
+                        recognition.interimResults = true;
+                        recognition.continuous = false;
+                        recognition.addEventListener("start", () => setRecordingState(true));
+                        recognition.addEventListener("result", event => {
+                            let interim = "";
+                            for (let i = event.resultIndex; i < event.results.length; i += 1) {
+                                const transcript = event.results[i][0].transcript;
+                                if (event.results[i].isFinal) finalTranscript += transcript;
+                                else interim += transcript;
+                            }
+                            input.value = ([voiceBaseText.trim(), finalTranscript.trim(), interim.trim()].filter(Boolean).join(" "));
+                            input.dispatchEvent(new Event("input"));
+                        });
+                        recognition.addEventListener("end", () => setRecordingState(false));
+                        recognition.addEventListener("error", event => {
+                            setRecordingState(false);
+                            const denied = event.error === "not-allowed" || event.error === "service-not-allowed";
+                            showToast(
+                                denied
+                                    ? "Microphone permission was denied. Allow microphone access and try again."
+                                    : event.error === "no-speech"
+                                        ? "No speech detected. Please try again."
+                                        : "Voice recognition could not start or stopped unexpectedly.",
+                                true,
+                            );
+                        });
+                    }
+                    finalTranscript = "";
+                    voiceBaseText = input.value.trim();
+                    try {
+                        recognition.start();
+                    } catch (error) {
+                        if (error?.name === "InvalidStateError" && recording) {
+                            recognition.stop();
+                        } else {
+                            throw error;
+                        }
+                    }
+                } catch (error) {
+                    setRecordingState(false);
+                    showToast(
+                        error?.name === "NotAllowedError"
+                            ? "Microphone permission was denied. Allow microphone access and try again."
+                            : "Could not access the microphone. Check your device settings.",
+                        true,
+                    );
+                }
+            });
+        }
+    }
+
+    document.querySelectorAll(".cashly-prompts [data-action='upload-bill']").forEach(button => {
+        button.addEventListener("click", () => attachmentInput?.click());
+    });
+
     if (window.CashlyFormat) {
         messages.querySelectorAll(".cashly-bubble").forEach(window.CashlyFormat.formatBubble);
     }
+
+    const coinField = messages.querySelector(".cashly-coin-field");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (coinField && !reduceMotion.matches) {
+        let parallaxFrame = null;
+        let pointerX = 0;
+        let pointerY = 0;
+        const updateParallax = () => {
+            coinField.querySelectorAll("[data-depth]").forEach(item => {
+                const depth = Number(item.dataset.depth || 1);
+                item.style.setProperty("--parallax-x", `${pointerX * depth * 3}px`);
+                item.style.setProperty("--parallax-y", `${pointerY * depth * 2}px`);
+            });
+            parallaxFrame = null;
+        };
+        messages.addEventListener("pointermove", event => {
+            const rect = messages.getBoundingClientRect();
+            pointerX = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+            pointerY = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+            if (!parallaxFrame) parallaxFrame = window.requestAnimationFrame(updateParallax);
+        });
+        messages.addEventListener("pointerleave", () => {
+            pointerX = 0;
+            pointerY = 0;
+            if (!parallaxFrame) parallaxFrame = window.requestAnimationFrame(updateParallax);
+        });
+    }
+
     scrollToLatest();
 });

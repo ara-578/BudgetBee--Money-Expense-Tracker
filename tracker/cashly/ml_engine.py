@@ -29,10 +29,17 @@ _INTENT_RULES = (
     ("add_savings_goal", r"\b(?:add|create|set|start)\b.*\b(?:savings? goal|goal)\b|\bset a savings goal\b"),
     ("add_budget", r"\b(?:add|create|set|update)\b.*\bbudget\b|\bbudget\b.*\b(?:for|of)\b"),
     ("payment_analysis", r"\b(?:payment methods?|payment types?|paid by|spend by payment|payment method analysis)\b"),
+    ("view_receipts", r"^(?:view|show|list|display)\s+(?:my\s+)?(?:all\s+)?(?:uploaded\s+)?receipts?[.! ]*$"),
+    ("view_receipts", r"^(?:view|show|list|display)\s+(?:my\s+)?(?:all\s+)?(?:uploaded\s+)?bills?[.! ]*$"),
+    ("receipt_upload_date", r"\b(?:when|on which date|which date)\b.*\b(?:upload(?:ed)?|add(?:ed)?|record(?:ed)?|put)\b.*\b(?:bill|receipt)\b|\b(?:when|on which date)\b.*\b(?:bill|receipt)\b.*\b(?:upload(?:ed)?|add(?:ed)?|record(?:ed)?|put)\b"),
+    ("receipt_bill_date", r"\b(?:bill date|date printed|printed date)\b"),
+    ("receipt_due_date", r"\b(?:due date|payment deadline|deadline)\b"),
+    ("receipt_request", r"\b(?:what is|what's|show|find|tell me)\b.*\b(?:amount|cost|price)\b.*\b(?:bill|receipt)\b"),
     ("receipt_request", r"\b(?:show|find|display|view|open|list|retrieve|download)\b.*\b(?:bill|bills|receipt|receipts)\b"),
     ("receipt_request", r"\b(?:download|open|show|view)\b.*\b(?:it|that|the same|previous|latest)\b.*\b(?:bill|receipt)\b|\b(?:download|open|show|view)\s+(?:it|that|the bill|the receipt)\b"),
     ("receipt_help", r"\b(?:receipt|bill image|upload a bill|attach a bill)\b"),
     ("anomaly_check", r"\b(?:unusual|anomal(?:y|ies)|outlier)\b"),
+    ("saving_tips", r"\b(?:future|next month|upcoming)\b.*\b(?:savings?|budget|spending plan)\b|\b(?:savings?|budget|spending plan)\b.*\b(?:future|next month|upcoming)\b"),
     ("expense_forecast", r"\b(?:forecast|predict|projection|estimate)\b.*\b(?:expenses?|spending|next month)\b|\bnext month(?:'s)?\s+(?:expenses?|spending)\b"),
     ("spending_analysis", r"\bcompare\b.*\b(?:this month|last month|previous month)\b"),
     ("spending_analysis", r"\b(?:analy[sz]e|analysis|trend|pattern|increasing expenses)\b"),
@@ -43,7 +50,15 @@ _INTENT_RULES = (
     ("income_summary", r"\b(?:income|earnings?)\b.*\b(?:this month|monthly|today|this year|total|summary|how much|show|recorded)\b|\b(?:this month|monthly|today|this year|total|summary|how much|show|recorded)\b.*\b(?:income|earnings?)\b"),
     ("income_summary", r"\b(?:income|earnings?|salary)\b.*\b(?:this week|last week|weekly)\b|\b(?:this week|last week|weekly)\b.*\b(?:income|earnings?|salary)\b"),
     ("transaction_history", r"\b(?:recent|latest|last|history)\b.*\b(?:transactions?|entries|expenses|income)\b|\b(?:show|list|display|view|see)\b.*\b(?:transactions?|history|income records?|expense records?)\b"),
-    ("saving_tips", r"\b(?:saving tips|save more|save money|saving habit|reduce my spending)\b"),
+    ("last_transaction", r"\b(?:what was|show|find)\b.*\b(?:my\s+)?(?:last|latest|most recent)\s+transaction\b"),
+    ("last_transaction", r"\b(?:what was|show|find)\b.*\b(?:my\s+)?(?:last|latest|most recent)\b.*\b(?:payment|purchase|electricity|grocery|groceries)\b"),
+    ("transaction_date_search", r"\b(?:when|which date)\b.*\b(?:purchase(?:d)?|buy|bought|spend(?:t)?|pay(?:ed)?|payment)\b|\b(?:purchase(?:d)?|buy|bought|spend(?:t)?|pay(?:ed)?|payment)\b.*\b(?:date|when)\b"),
+    ("transaction_history", r"^\s*(?:did i|when did i|which|show|find|list|display|view)\b.*\b(?:supermarket|grocery|groceries|shopping|purchase|purchases|electricity|utility|utilities|money received|money spent)\b"),
+    ("search_by_merchant", r"\b(?:show|find|list|display|view|which|what|where|when)\b.*\b(?:from|at)\s+(?:the\s+)?(?:shop|store|merchant|supermarket|market|restaurant|[a-z][a-z0-9 '&-]*)\b"),
+    ("search_by_category", r"\b(?:grocery|groceries|shopping|food|electricity|internet|rent|travel)\b.*\b(?:purchase|purchases|expense|expenses|spending|transaction)\b"),
+    ("search_by_amount", r"\b(?:show|find|list|display|view|what|which|how)\b.*\b(?:receipt|transaction|purchase|expense|amount)\b.*(?:₹|rs\.?|inr|amount)\b|\b(?:show|find|list|display|view)\b.*(?:₹|rs\.?|inr)\s*[0-9]"),
+    ("saving_tips", r"\b(?:saving tips|save more|save money|saving habit|reduce (?:my )?spending|improve my (?:finances|balance|savings)|how can i save|savings plan|which categor(?:y|ies).*reduce)\b"),
+    ("saving_tips", r"\b(?:reduce|cut(?: down on)?|lower|trim)\b.*\b(?:expenses?|expenditure|spending|costs?|outgoings?)\b|\bhow\b.*\bsave\b.*\b(?:expenses?|expenditure|spending|costs?|money)\b"),
     ("budget_advice", r"\b(?:budget|spending limit|divide my income|plan my salary)\b"),
     ("help", r"\b(?:help|what can you do|what can i ask|your features)\b"),
     ("balance", r"\b(?:balance|how much money do i have|income minus expenses|remaining money)\b"),
@@ -112,6 +127,17 @@ def _rule_prediction(text: str, rules: tuple[tuple[str, str], ...]):
         "add_savings_goal",
         "add_budget",
         "payment_analysis",
+        "transaction_history",
+        "view_receipts",
+        "receipt_upload_date",
+        "receipt_bill_date",
+        "receipt_due_date",
+        "receipt_request",
+        "transaction_date_search",
+        "last_transaction",
+        "search_by_merchant",
+        "search_by_category",
+        "search_by_amount",
     }
     for label, pattern in rules:
         if label in workflow_intents and re.search(pattern, normalized):
@@ -123,6 +149,17 @@ def _rule_prediction(text: str, rules: tuple[tuple[str, str], ...]):
     )
     if asks_about_transactions and re.search(
         r"\b(?:show|list|display|view|see|recent|latest|last)\b",
+        normalized,
+    ):
+        return {"label": "transaction_history", "confidence": 1.0}
+    if re.search(
+        r"(?!.*\b(?:bills?|receipts?)\b)(?:"
+        r"\b(?:show|list|display|view|see|find|retrieve|what was|which shop|how did)\b"
+        r".*\b(?:grocery|groceries|shopping|purchase|purchases|shop|merchant|upi|cash|card)\b|"
+        r"\b(?:how much|how many|total|compare)\b.*"
+        r"\b(?:grocery|groceries|purchase|purchases|shop|merchant)\b|"
+        r"\b(?:last|latest|recent)\s+(?:grocery|groceries|shopping|purchase)\b"
+        r")",
         normalized,
     ):
         return {"label": "transaction_history", "confidence": 1.0}

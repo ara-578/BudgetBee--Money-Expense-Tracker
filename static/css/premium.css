@@ -1,0 +1,698 @@
+:root {
+    --premium-midnight: #090d0b;
+    --premium-deep: #10251d;
+    --premium-emerald: #174b35;
+    --premium-gold: #d6b56d;
+    --premium-soft-gold: #f1d99a;
+    --premium-mint: #a8d8bc;
+    --premium-white: #f5f5f0;
+    --premium-glass: rgba(18, 35, 27, 0.76);
+    --premium-border: rgba(214, 181, 109, 0.18);
+    --premium-shadow: 0 24px 70px rgba(0, 0, 0, 0.24);
+}
+
+html,
+body,
+button,
+input,
+select,
+textarea {
+    font-family: "DM Sans", "Sora", sans-serif;
+}
+
+h1,
+h2,
+h3,
+.brand,
+.page-heading,
+.profile-page h1,
+.profile-page h2,
+.profile-page h3,
+.cashly-page h1,
+.cashly-page h2,
+.cashly-page strong {
+    font-family: "Sora", "DM Sans", sans-serif;
+}
+
+body {
+    font-size: 16px;
+    line-height: 1.55;
+}
+
+h1,
+.page-heading h1 {
+    font-size: clamp(34px, 4vw, 42px);
+    letter-spacing: -0.045em;
+}
+
+h2,
+.table-header h3,
+.analytics-heading h2,
+.profile-section-heading h1 {
+    font-size: clamp(25px, 2.5vw, 30px);
+    letter-spacing: -0.035em;
+}
+
+h3,
+.stat-card h2,
+.profile-card h3,
+.cashly-profile h2 {
+    font-size: 21px;
+}
+
+p,
+.page-heading p,
+.stat-card > p,
+.profile-page p,
+.transaction-table td,
+.form-group label,
+.bill-meta,
+.savings-heading p {
+    font-size: 16px;
+}
+
+.eyebrow,
+.nav-label,
+.topbar-caption,
+.cashly-kicker,
+.cashly-profile-eyebrow {
+    font-size: 12px;
+}
+
+.nav-link,
+.nav-text,
+.topbar-link,
+.topbar-action,
+.theme-toggle,
+.app-footer,
+.btn,
+.button,
+button {
+    font-size: 15px;
+}
+
+input,
+select,
+textarea,
+.form-control {
+    font-size: 17px;
+}
+
+.main-content {
+    position: relative;
+    isolation: isolate;
+}
+
+:root[data-theme="dark"] .main-content::before,
+:root[data-theme="dark"] .dashboard-site .main-content::before {
+    content: none;
+    display: none;
+    background: none;
+}
+
+:root[data-theme="dark"] .main-content::after,
+:root[data-theme="light"] .main-content::after {
+    content: none;
+    display: none;
+}
+
+:root[data-theme="light"] .main-content {
+    background: #f5f5f0;
+}
+
+.sidebar,
+.topbar,
+.stat-card,
+.analytics-card,
+.table-card,
+.filter-card,
+.form-card,
+.delete-card,
+.profile-card,
+.profile-form-card,
+.profile-delete-card,
+.profile-hero,
+.budget-summary-card,
+.budget-panel,
+.budget-category-card,
+.budget-form-card,
+.budget-delete-card,
+.savings-summary-card,
+.savings-goal-card,
+.savings-form-card,
+.savings-empty,
+.insight-summary,
+.insight-card,
+.bill-card,
+.cashly-profile,
+.cashly-chat {
+    border: 1px solid var(--premium-border);
+    background:
+        linear-gradient(145deg, rgba(143, 224, 181, 0.045), transparent 38%),
+        var(--premium-glass);
+    box-shadow: var(--premium-shadow);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+}
+
+:root[data-theme="light"] .sidebar,
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .stat-card,
+:root[data-theme="light"] .analytics-card,
+:root[data-theme="light"] .table-card,
+:root[data-theme="light"] .filter-card,
+:root[data-theme="light"] .form-card,
+:root[data-theme="light"] .delete-card,
+:root[data-theme="light"] .profile-card,
+:root[data-theme="light"] .profile-form-card,
+:root[data-theme="light"] .profile-delete-card,
+:root[data-theme="light"] .profile-hero,
+:root[data-theme="light"] .budget-summary-card,
+:root[data-theme="light"] .budget-panel,
+:root[data-theme="light"] .budget-category-card,
+:root[data-theme="light"] .budget-form-card,
+:root[data-theme="light"] .budget-delete-card,
+:root[data-theme="light"] .savings-summary-card,
+:root[data-theme="light"] .savings-goal-card,
+:root[data-theme="light"] .savings-form-card,
+:root[data-theme="light"] .bill-card {
+    background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(242, 247, 242, 0.82));
+    border-color: rgba(20, 75, 53, 0.12);
+}
+
+.stat-card,
+.profile-card,
+.budget-summary-card,
+.budget-category-card,
+.savings-goal-card,
+.insight-card,
+.bill-card,
+.table-card,
+.analytics-card {
+    transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.stat-card:hover,
+.profile-card:hover,
+.budget-category-card:hover,
+.savings-goal-card:hover,
+.insight-card:hover,
+.bill-card:hover {
+    transform: translateY(-5px);
+    border-color: rgba(214, 181, 109, 0.34);
+    box-shadow: 0 28px 76px rgba(0, 0, 0, 0.28);
+}
+
+.stat-card h2,
+.stat-value,
+.profile-stat strong,
+.goal-amounts strong,
+.budget-summary-card strong,
+.transaction-table .amount-income,
+.transaction-table .amount-expense {
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-card h2,
+.profile-stat strong,
+.goal-amounts strong,
+.budget-summary-card strong {
+    font-size: clamp(26px, 3vw, 34px);
+}
+
+.transaction-table th {
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.transaction-table td,
+.description-cell strong,
+.transaction-table .amount-income,
+.transaction-table .amount-expense,
+.action-cell a,
+.action-cell button,
+.badge,
+.filter-card label,
+.bill-meta {
+    font-size: 16px;
+}
+
+.transaction-table .amount-income,
+.transaction-table .amount-expense {
+    font-size: 18px;
+    font-weight: 800;
+}
+
+.action-edit,
+.action-delete,
+.bill-actions a,
+.bill-actions button {
+    min-height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9px;
+}
+
+.btn,
+.button,
+.filter-actions .btn,
+.heading-actions .btn {
+    min-height: 48px;
+    padding: 12px 18px;
+}
+
+.theme-toggle {
+    width: 42px;
+    height: 42px;
+    min-width: 42px;
+    display: inline-grid;
+    place-items: center;
+    border: 1px solid rgba(214, 181, 109, 0.38);
+    border-radius: 50%;
+    padding: 0;
+    background: rgba(214, 181, 109, 0.06);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.12);
+    transition: 180ms ease;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+    transform: translateY(-2px) rotate(8deg);
+    border-color: var(--premium-gold);
+    box-shadow: 0 0 0 4px rgba(214, 181, 109, 0.08), 0 12px 24px rgba(0, 0, 0, 0.18);
+    outline: none;
+}
+
+.theme-toggle-icon {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+.theme-toggle [data-theme-label] {
+    display: none;
+}
+
+.cashly-bubble,
+.cashly-widget-bubble,
+.cashly-rich-text,
+.cashly-widget-message-content {
+    font-size: 16px;
+    line-height: 1.65;
+}
+
+.cashly-composer input,
+.cashly-widget-composer input {
+    font-size: 17px;
+    min-height: 46px;
+}
+
+.cashly-composer button,
+.cashly-widget-composer button {
+    width: 48px;
+    height: 48px;
+}
+
+.cashly-prompts button,
+.cashly-widget-prompts button {
+    min-height: 38px;
+    font-size: 14px;
+}
+
+.cashly-messages,
+.cashly-widget-messages {
+    background:
+        radial-gradient(circle at 78% 18%, rgba(214, 181, 109, 0.06), transparent 18%),
+        radial-gradient(circle at 18% 82%, rgba(143, 224, 181, 0.04), transparent 24%);
+}
+
+.cashly-bubble,
+.cashly-widget-bubble,
+.navbar-profile-dropdown,
+.profile-nav-dropdown {
+    border: 1px solid var(--premium-border);
+    box-shadow: 0 16px 42px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.landing-hero {
+    position: relative;
+    overflow: hidden;
+}
+
+.landing-hero .hero-background img {
+    filter: brightness(0.58) saturate(0.82) contrast(1.04);
+}
+
+.landing-feature-card,
+.landing-tool-card,
+.showcase-note,
+.monthly-glance,
+.landing-closing,
+.public-footer-inner {
+    border: 1px solid var(--premium-border);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.landing-feature-card,
+.landing-tool-card,
+.showcase-note {
+    background:
+        linear-gradient(145deg, rgba(143, 224, 181, 0.055), transparent 46%),
+        rgba(16, 37, 29, 0.78);
+}
+
+.landing-feature-card h3,
+.landing-tool-card h3 {
+    font-size: 22px;
+}
+
+.landing-feature-card > p:not(.feature-index),
+.landing-tool-card p,
+.showcase-copy p,
+.landing-intro > p:last-child {
+    font-size: 16px;
+}
+
+.hero-description,
+.landing-closing > p,
+.premium-hero-copy .hero-description {
+    font-size: 18px;
+    line-height: 1.72;
+}
+
+@keyframes premiumCoinFloat {
+    0%, 100% { transform: translate3d(0, 0, 0) rotateY(0deg); }
+    50% { transform: translate3d(-8px, -16px, 0) rotateY(180deg); }
+}
+
+@media (max-width: 1050px) {
+    :root[data-theme="dark"] .main-content::before {
+        left: 220px;
+    }
+}
+
+@media (max-width: 800px) {
+    :root[data-theme="dark"] .main-content::before {
+        inset: 0;
+    }
+    :root[data-theme="dark"] .main-content::after {
+        width: 68px;
+        height: 68px;
+        opacity: 0.24;
+    }
+}
+
+@media (max-width: 700px) {
+    body { font-size: 16px; }
+    h1,
+    .page-heading h1 { font-size: 34px; }
+    h2,
+    .table-header h3,
+    .profile-section-heading h1 { font-size: 25px; }
+    h3 { font-size: 20px; }
+    .nav-link,
+    .btn,
+    .button { font-size: 15px; }
+    input,
+    select,
+    textarea,
+    .form-control { font-size: 16px; }
+    .stat-card h2 { font-size: 28px; }
+    .transaction-table th,
+    .transaction-table td { font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+
+/* =====================================
+   PREMIUM COMPLETION OVERRIDES
+===================================== */
+
+body,
+.dashboard-site,
+.marketing-site,
+.cashly-page,
+.cashly-widget {
+    font-family: "DM Sans", "Sora", sans-serif;
+}
+
+.nav-label,
+.topbar-caption,
+.eyebrow,
+.feature-index,
+.cashly-kicker,
+.cashly-profile-eyebrow,
+.analytics-card-label,
+.profile-card-heading .eyebrow,
+.goal-progress-info,
+.bill-meta,
+.table-header span,
+.pagination,
+.cashly-message-time {
+    font-size: 14px;
+}
+
+.topbar h2,
+.nav-link,
+.nav-text,
+.topbar-link,
+.topbar-action,
+.topbar-badge,
+.app-footer,
+.global-nav a,
+.public-footer,
+.button,
+.btn,
+.action-edit,
+.action-delete,
+.badge,
+.goal-status,
+.budget-status,
+.profile-tabs a,
+.cashly-clear,
+.cashly-prompts button,
+.cashly-widget-prompts button,
+.cashly-capabilities li,
+.cashly-chat-header div > span,
+.cashly-status {
+    font-size: 15px;
+}
+
+.form-group label,
+.filter-card label,
+.filter-field label,
+.profile-details dt,
+.profile-details dd,
+.bill-meta,
+.transaction-table td,
+.description-cell small,
+.cashly-bubble,
+.cashly-widget-bubble,
+.cashly-rich-text,
+.cashly-widget-message-content,
+.cashly-profile-copy,
+.cashly-disclaimer,
+.analytics-heading p,
+.analytics-panel-heading p,
+.analytics-inline-empty span,
+.goal-progress-info,
+.budget-progress-details,
+.profile-bio p {
+    font-size: 16px;
+}
+
+.transaction-table th,
+.filter-card label,
+.filter-field label,
+.profile-details dt,
+.analytics-card-label,
+.bill-meta,
+.pagination,
+.cashly-message-time,
+.cashly-chat-header strong {
+    font-size: 15px;
+}
+
+.transaction-table td.description-cell strong,
+.transaction-table .amount-income,
+.transaction-table .amount-expense,
+.bill-card-heading h3,
+.bill-card-heading strong,
+.cashly-tx-amount,
+.profile-stat strong,
+.analytics-card-value,
+.goal-amounts strong,
+.budget-amount,
+.budget-summary-card h2,
+.savings-summary-card h2 {
+    font-size: 18px;
+}
+
+.transaction-table th {
+    text-transform: none;
+    letter-spacing: 0.01em;
+}
+
+.transaction-table td,
+.description-cell strong,
+.filter-card input,
+.filter-card select,
+.filter-field input,
+.filter-field select,
+.form-control,
+.profile-details dd,
+.bill-meta,
+.action-edit,
+.action-delete {
+    line-height: 1.55;
+}
+
+.main-content {
+    background-position: center;
+}
+
+:root[data-theme="dark"] .main-content,
+:root[data-theme="dark"] .marketing-site {
+    --premium-glass: rgba(16, 37, 29, 0.82);
+}
+
+:root[data-theme="light"] .main-content,
+:root[data-theme="light"] .marketing-site {
+    color: #18372a;
+}
+
+:root[data-theme="light"] .sidebar,
+:root[data-theme="light"] .topbar,
+:root[data-theme="light"] .stat-card,
+:root[data-theme="light"] .analytics-card,
+:root[data-theme="light"] .analytics-summary-card,
+:root[data-theme="light"] .analytics-panel,
+:root[data-theme="light"] .table-card,
+:root[data-theme="light"] .filter-card,
+:root[data-theme="light"] .form-card,
+:root[data-theme="light"] .delete-card,
+:root[data-theme="light"] .profile-card,
+:root[data-theme="light"] .profile-form-card,
+:root[data-theme="light"] .profile-delete-card,
+:root[data-theme="light"] .profile-hero,
+:root[data-theme="light"] .budget-summary-card,
+:root[data-theme="light"] .budget-panel,
+:root[data-theme="light"] .budget-category-card,
+:root[data-theme="light"] .budget-form-card,
+:root[data-theme="light"] .budget-delete-card,
+:root[data-theme="light"] .savings-summary-card,
+:root[data-theme="light"] .savings-goal-card,
+:root[data-theme="light"] .savings-form-card,
+:root[data-theme="light"] .savings-empty,
+:root[data-theme="light"] .insight-summary,
+:root[data-theme="light"] .insight-card,
+:root[data-theme="light"] .bill-card,
+:root[data-theme="light"] .cashly-profile,
+:root[data-theme="light"] .cashly-chat {
+    color: #18372a;
+    background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(238, 246, 240, 0.88));
+    border-color: rgba(23, 75, 53, 0.16);
+}
+
+.cashly-message-time {
+    opacity: 0.78;
+}
+
+.cashly-bubble,
+.cashly-widget-bubble {
+    max-width: 82%;
+    min-height: 42px;
+}
+
+.cashly-composer input,
+.cashly-widget-composer input {
+    min-height: 50px;
+    border-radius: 14px;
+}
+
+.cashly-composer button,
+.cashly-widget-composer button {
+    border-radius: 50%;
+}
+
+.cashly-prompts button,
+.cashly-widget-prompts button {
+    min-height: 42px;
+    border-radius: 999px;
+}
+
+.monthly-glance,
+.landing-closing,
+.landing-feature-card,
+.landing-tool-card,
+.showcase-note,
+.bill-card,
+.savings-goal-card,
+.budget-category-card,
+.analytics-summary-card,
+.analytics-panel {
+    background:
+        linear-gradient(145deg, rgba(143, 224, 181, 0.055), transparent 42%),
+        rgba(16, 37, 29, 0.84);
+}
+
+:root[data-theme="light"] .monthly-glance,
+:root[data-theme="light"] .landing-closing,
+:root[data-theme="light"] .landing-feature-card,
+:root[data-theme="light"] .landing-tool-card,
+:root[data-theme="light"] .showcase-note,
+:root[data-theme="light"] .bill-card,
+:root[data-theme="light"] .savings-goal-card,
+:root[data-theme="light"] .budget-category-card,
+:root[data-theme="light"] .analytics-summary-card,
+:root[data-theme="light"] .analytics-panel {
+    background:
+        linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(238, 246, 240, 0.88));
+}
+
+@media (max-width: 700px) {
+    .nav-link,
+    .topbar-link,
+    .topbar-action,
+    .button,
+    .btn,
+    .cashly-clear,
+    .cashly-prompts button,
+    .cashly-widget-prompts button {
+        font-size: 15px;
+    }
+
+    .transaction-table td,
+    .description-cell strong,
+    .description-cell small,
+    .bill-meta,
+    .cashly-bubble,
+    .cashly-widget-bubble,
+    .cashly-profile-copy {
+        font-size: 16px;
+    }
+
+    .cashly-bubble,
+    .cashly-widget-bubble {
+        max-width: 88%;
+    }
+}

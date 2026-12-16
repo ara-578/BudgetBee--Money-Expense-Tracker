@@ -1,0 +1,21 @@
+{% load static %}
+<aside class="cashly-roaming" data-cashly-roaming
+       aria-label="Cashly roaming mascot"
+       data-roaming-robot="{% static 'images/cashly-robot.png' %}?v=20261214-cashly">
+    <div class="cashly-roaming-speech" data-roaming-speech aria-live="polite">
+        Hey! I'm Cashly!
+    </div>
+    <div class="cashly-roaming-robot" data-roaming-robot-body>
+        <span class="cashly-roaming-glow" aria-hidden="true"></span>
+        <img src="{% static 'images/cashly-robot.png' %}?v=20261214-cashly"
+             alt="Cashly, your BudgetBee finance companion">
+        <span class="cashly-roaming-shadow" aria-hidden="true"></span>
+        <span class="cashly-roaming-zzz zzz-one" aria-hidden="true">Z</span>
+        <span class="cashly-roaming-zzz zzz-two" aria-hidden="true">Z</span>
+    </div>
+    <div class="cashly-roaming-controls">
+        <button type="button" data-roaming-pause
+                aria-label="Pause Cashly animations"
+                title="Pause animations">Ⅱ</button>
+    </div>
+</aside>

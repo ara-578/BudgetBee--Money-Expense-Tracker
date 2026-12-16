@@ -4,8 +4,13 @@
     }
 
     const themeButtons = document.querySelectorAll("[data-theme-toggle]");
+    const savedTheme = window.localStorage.getItem("budgetbee-theme");
     const serverTheme = document.documentElement.dataset.theme;
-    const initialTheme = serverTheme === "light" ? "light" : "dark";
+    const initialTheme = savedTheme === "light" || savedTheme === "dark"
+        ? savedTheme
+        : serverTheme === "light"
+            ? "light"
+            : "dark";
 
     const applyTheme = (theme) => {
         const isDark = theme === "dark";
@@ -21,12 +26,10 @@
                 `Switch to ${isDark ? "light" : "dark"} mode`
             );
             const icon = button.querySelector("[data-theme-icon]");
-            const label = button.querySelector("[data-theme-label]");
             if (icon) {
-                icon.textContent = isDark ? "☀" : "☾";
-            }
-            if (label) {
-                label.textContent = isDark ? "Light mode" : "Dark mode";
+                icon.innerHTML = isDark
+                    ? '<path d="M20.2 15.2A8.5 8.5 0 0 1 8.8 3.8 8.5 8.5 0 1 0 20.2 15.2Z"></path>'
+                    : '<circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path>';
             }
         });
     };
@@ -61,6 +64,24 @@
     const sidebarToggle = document.querySelector("[data-sidebar-toggle]");
 
     if (layout && sidebarToggle) {
+        const mobileBreakpoint = window.matchMedia("(max-width: 800px)");
+        const applyMobileInitialState = () => {
+            if (mobileBreakpoint.matches) {
+                layout.classList.add("sidebar-collapsed");
+                sidebarToggle.setAttribute("aria-expanded", "false");
+                sidebarToggle.setAttribute("aria-label", "Open navigation");
+            } else {
+                layout.classList.remove("sidebar-collapsed");
+                sidebarToggle.setAttribute("aria-expanded", "true");
+                sidebarToggle.setAttribute("aria-label", "Collapse navigation");
+            }
+        };
+        applyMobileInitialState();
+        if (typeof mobileBreakpoint.addEventListener === "function") {
+            mobileBreakpoint.addEventListener("change", applyMobileInitialState);
+        } else {
+            mobileBreakpoint.addListener(applyMobileInitialState);
+        }
         sidebarToggle.addEventListener("click", () => {
             const collapsed = layout.classList.toggle("sidebar-collapsed");
             sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
@@ -112,7 +133,7 @@
 
     const revealCards = document.querySelectorAll(
         ".stat-card, .analytics-card, .analytics-summary-card, .analytics-panel, "
-        + ".table-card, .form-card, .filter-card, .delete-card, "
+        + ".table-card, .filter-card, .delete-card, "
         + ".budget-summary-card, .budget-form-card, .budget-delete-card, "
         + ".budget-panel, .budget-category-card, .savings-summary-card, "
         + ".savings-goal-card, .savings-form-card, .savings-empty, "
@@ -183,7 +204,7 @@
             ".stat-card, .analytics-card, .analytics-summary-card, "
             + ".analytics-panel, .budget-summary-card, .budget-panel, "
             + ".budget-category-card, .savings-summary-card, .savings-goal-card, "
-            + ".insight-card, .table-card, .form-card, .filter-card, .delete-card"
+            + ".insight-card, .table-card, .filter-card, .delete-card"
         );
 
         tiltCards.forEach((card) => {

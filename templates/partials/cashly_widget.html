@@ -2,6 +2,8 @@
 <div class="cashly-widget"
      data-api-url="{% url 'tracker:cashly_api' %}"
      data-history-url="{% url 'tracker:cashly_history' %}"
+     data-clear-url="{% url 'tracker:cashly_clear' %}"
+     data-delete-url-template="{% url 'tracker:cashly_delete_message' 0 %}"
      data-robot-url="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars">
     <button class="cashly-widget-launcher" id="cashlyWidgetLauncher"
             type="button" aria-label="Chat with Cashly"
@@ -16,30 +18,50 @@
     <section class="cashly-widget-panel" id="cashlyWidgetPanel"
              role="dialog" aria-label="Chat with Cashly"
              aria-hidden="true" inert>
+        <span class="cashly-widget-ambient-ring" aria-hidden="true"></span>
         <header class="cashly-widget-header">
-            <img src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
-                 alt="" width="38" height="38">
+            <span class="cashly-widget-avatar-shell">
+                <img src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                     alt="Cashly robot mascot" width="38" height="38">
+                <i class="cashly-widget-avatar-status" aria-label="Cashly is online"></i>
+            </span>
             <div>
                 <strong>Cashly</strong>
                 <span>Your Personal Finance Assistant · Online</span>
             </div>
+            <button type="button" class="cashly-widget-clear"
+                    id="cashlyWidgetClear" aria-label="Clear conversation"
+                    title="Clear conversation">Clear</button>
             <button type="button" class="cashly-widget-close"
                     id="cashlyWidgetClose" aria-label="Close Cashly chat">×</button>
         </header>
         <div class="cashly-widget-messages" id="cashlyWidgetMessages"
              role="log" aria-live="polite" aria-relevant="additions text">
-            <span class="cashly-widget-coin" aria-hidden="true"></span>
-            <div class="cashly-widget-message assistant">
-                <img class="cashly-widget-avatar"
-                     src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
-                     alt="">
-                <div class="cashly-widget-message-content">
-                    <span class="cashly-widget-name">Cashly</span>
-                    <div class="cashly-widget-bubble">Hi! I can help manage and understand your BudgetBee finances. Choose a quick action or ask me anything.</div>
-                    <time class="cashly-widget-time"
-                          datetime="{% now 'c' %}">{% now "H:i" %}</time>
-                </div>
+            <div class="cashly-widget-decoration" aria-hidden="true">
+                <span class="cashly-widget-coin" data-depth="0.8"></span>
+                <span class="cashly-widget-coin" data-depth="1.5"></span>
+                <span class="cashly-widget-coin" data-depth="1.1"></span>
+                <span class="cashly-widget-coin" data-depth="0.7"></span>
+                <span class="cashly-widget-coin" data-depth="1.3"></span>
+                <span class="cashly-widget-coin" data-depth="0.9"></span>
+                <span class="cashly-widget-coin" data-depth="1.7"></span>
+                <i></i><i></i><i></i><i></i><i></i>
+                <b>₹</b><b>₹</b><b>₹</b>
             </div>
+            <section class="cashly-widget-welcome" aria-label="Welcome from Cashly">
+                <div class="cashly-widget-welcome-mascot">
+                    <span aria-hidden="true"></span>
+                    <img class="cashly-widget-avatar"
+                         src="{% static 'images/cashly-robot.png' %}?v=20261207-cashly-avatars"
+                         alt="Cashly robot mascot">
+                    <i aria-label="Cashly is online"></i>
+                </div>
+                <div>
+                    <span>Cashly is online</span>
+                    <h2>Your finance assistant</h2>
+                    <p>Ask about your money or choose a quick action below.</p>
+                </div>
+            </section>
             <div class="cashly-widget-typing" id="cashlyWidgetTyping"
                  role="status" aria-label="Cashly is responding" hidden>
                 <span></span><span></span><span></span>
@@ -50,20 +72,61 @@
             <button type="button" data-widget-message="Add an expense.">Add Expense</button>
             <button type="button" data-widget-message="Show my balance.">Check Balance</button>
             <button type="button" data-widget-message="Show my monthly summary.">Monthly Summary</button>
-            <button type="button" data-widget-message="Analyze my spending.">Analysis</button>
+            <button type="button" data-widget-message="Show my transaction history.">Transaction History</button>
+            <button type="button" data-widget-message="Analyze my spending.">Spending Analysis</button>
             <button type="button" data-widget-message="Set a budget.">Manage Budget</button>
             <button type="button" data-widget-message="Set a savings goal.">Savings Goals</button>
-            <button type="button" data-widget-message="Show my transaction history.">History</button>
+            <button type="button" id="cashlyWidgetUploadBill">Upload a Bill</button>
+            <button type="button" data-widget-message="Show my receipts.">View My Receipts</button>
+            <button type="button" data-widget-message="How can I save money from my expenses?">Save Money</button>
+            <button type="button" data-widget-message="Show my future budget.">Next-Month Plan</button>
+        </div>
+        <div class="cashly-widget-file-preview" id="cashlyWidgetFilePreview" hidden>
+            <span id="cashlyWidgetFileName"></span>
+            <button type="button" id="cashlyWidgetFileRemove"
+                    aria-label="Remove attachment">×</button>
+        </div>
+        <div class="cashly-widget-upload-progress" id="cashlyWidgetUploadProgress" hidden>
+            <span>Uploading bill...</span>
+            <progress max="100" value="0" id="cashlyWidgetUploadProgressBar"></progress>
         </div>
         <form class="cashly-widget-composer" id="cashlyWidgetForm">
             {% csrf_token %}
+            <input class="visually-hidden" id="cashlyWidgetAttachments"
+                   name="attachments" type="file" multiple
+                   accept="*/*,.pdf,.jpg,.jpeg,.png,.webp,.gif,.bmp,.tif,.tiff,.avif,.heic,.heif,.csv,.txt,.md,.json,.xml,.html,.htm,.rtf,.docx,.xlsx,.pptx">
+            <label class="cashly-widget-attachment" for="cashlyWidgetAttachments"
+                   aria-label="Attach an image or document">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m21.4 11.1-9.2 9.2a6 6 0 0 1-8.5-8.5l9.2-9.2a4 4 0 0 1 5.7 5.7l-9.2 9.2a2 2 0 0 1-2.8-2.8l8.5-8.5"></path>
+                </svg>
+            </label>
             <label class="visually-hidden" for="cashlyWidgetInput">Message Cashly</label>
             <input id="cashlyWidgetInput" name="message" type="text"
                    maxlength="1000" placeholder="Ask Cashly..."
                    autocomplete="off" required>
+            <button id="cashlyWidgetVoice" type="button"
+                    class="cashly-widget-voice" aria-label="Start voice input"
+                    title="Start voice input">🎙</button>
+            <button id="cashlyWidgetVoiceCancel" type="button"
+                    class="cashly-widget-voice-cancel" aria-label="Cancel voice recording"
+                    title="Cancel voice recording" hidden>×</button>
             <button id="cashlyWidgetSend" type="submit"
                     aria-label="Send message">↑</button>
         </form>
         <p class="cashly-widget-note">Your recorded transactions stay in BudgetBee.</p>
+        <div class="cashly-widget-confirm-backdrop" id="cashlyWidgetConfirm"
+             role="dialog" aria-modal="true" aria-labelledby="cashlyWidgetConfirmTitle" hidden>
+            <div class="cashly-widget-confirm">
+                <h2 id="cashlyWidgetConfirmTitle">Delete this message?</h2>
+                <p id="cashlyWidgetConfirmDescription">
+                    Only this chat message will be removed. Financial records will not change.
+                </p>
+                <div>
+                    <button type="button" id="cashlyWidgetConfirmCancel">Cancel</button>
+                    <button type="button" id="cashlyWidgetConfirmAction" class="is-danger">Delete Message</button>
+                </div>
+            </div>
+        </div>
     </section>
 </div>

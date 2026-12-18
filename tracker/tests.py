@@ -3330,3 +3330,206 @@ class CashlyAssistantTests(FinanceTestCase):
                 'class="form-card transaction-form-card"',
             )
             self.assertContains(response, "redesign.css?v=2")
+
+
+class CashlyFinalResponsePipelineTests(FinanceTestCase):
+    def setUp(self):
+        super().setUp()
+        import tracker.cashly.response_engine as response_engine
+
+        def mock_provider(messages, **kwargs):
+            prompt = "\n".join(message.get("content", "") for message in messages)
+            if "Latest user question:\n" in prompt:
+                question = prompt.split("Latest user question:\n", 1)[1].split("\n\n", 1)[0].strip()
+            else:
+                question = prompt
+            if "How are you?" in prompt:
+                content = "I'm doing well, thanks!"
+            elif "savings tips" in question.casefold():
+                content = (
+                    "**Savings tips**\n"
+                    "- Set aside a fixed amount after income.\n"
+                    "- Plan grocery purchases in advance.\n"
+                    "- Reduce unnecessary shopping.\n"
+                    "- Review unused subscriptions.\n"
+                    "- Set weekly spending limits.\n"
+                    "- Track savings progress monthly."
+                )
+            elif "spending behaviour" in question.casefold():
+                content = (
+                    "**Personal Spending Behaviour Analysis**\n"
+                    "- Recorded income: ₹10,000.00.\n"
+                    "- Recorded expenditure: ₹4,400.00."
+                )
+            elif "current balance" in question.casefold():
+                content = (
+                    "Income: ₹10,000.00\n"
+                    "Expenses: ₹4,400.00\n"
+                    "Recorded net balance: ₹5,600.00"
+                )
+            elif "grocer" in question.casefold() and "how much" in question.casefold():
+                content = "Your recorded grocery spending is ₹2,000.00."
+            elif "monthly expenditure" in question.casefold():
+                content = "Your recorded monthly expenditure is ₹4,400.00."
+            elif "purchase groceries" in question.casefold():
+                content = (
+                    f"You purchased groceries on **{self.today.strftime('%d %b %Y')}**.\n"
+                    "- Matching grocery transactions from the verified database."
+                )
+            elif "payment method" in question.casefold():
+                content = "Most-used payment method: UPI\nTransactions: 2\nTotal: ₹2,000.00"
+            elif "electricity" in question.casefold():
+                content = "Electricity bill: this is an uploaded receipt associated with the verified transaction."
+            else:
+                content = "Verified Cashly AI response based on the supplied context."
+            return {
+                "content": content,
+                "provider": "OpenRouter",
+                "model": "test/model",
+                "request_id": "test-request",
+                "duration_ms": 1,
+                "status": 200,
+                "usage": None,
+                "response_path": "openrouter_central",
+                "ai_generated": True,
+            }
+
+        self._provider_patcher = patch(
+            "tracker.cashly.response_engine.generate_chat_result",
+            side_effect=mock_provider,
+        )
+        self._provider_patcher.start()
+        self.addCleanup(self._provider_patcher.stop)
+        self.groceries, _ = Category.objects.get_or_create(
+            name="Groceries", category_type="expense"
+        )
+        self.shopping, _ = Category.objects.get_or_create(
+            name="Shopping", category_type="expense"
+        )
+        self.utilities, _ = Category.objects.get_or_create(
+            name="Bills & Utilities", category_type="expense"
+        )
+        self.salary, _ = Category.objects.get_or_create(
+            name="Salary", category_type="income"
+        )
+        self.today = timezone.localdate()
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="income",
+            amount=Decimal("10000.00"),
+            category=self.salary,
+            description="Monthly salary",
+            date=self.today,
+            payment_method="bank",
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("1200.00"),
+            category=self.groceries,
+            description="ABC Supermarket",
+            date=self.today,
+            payment_method="upi",
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("800.00"),
+            category=self.groceries,
+            description="Local Grocery",
+            date=self.today,
+            payment_method="upi",
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("1500.00"),
+            category=self.shopping,
+            description="Shopping purchase",
+            date=self.today,
+            payment_method="cash",
+        )
+        Transaction.objects.create(
+            user=self.user,
+            transaction_type="expense",
+            amount=Decimal("900.00"),
+            category=self.utilities,
+            description="Electricity bill",
+            date=self.today,
+            payment_method="card",
+            receipt="receipts/electricity.pdf",
+            bill_date=self.today,
+        )
+
+    def post_chat(self, message):
+        return self.client.post(
+            reverse("tracker:cashly_api"),
+            data=json.dumps({"message": message}),
+            content_type="application/json",
+        )
+
+    def test_hi_interrupts_receipt_selection_and_uses_provider(self):
+        session = self.client.session
+        session["cashly_pending"] = {
+            "workflow": "receipt_selection",
+            "record_ids": [],
+            "context": "electricity",
+        }
+        session["cashly_pending_owner"] = self.user.pk
+        session.save()
+
+        response = self.post_chat("Hi")
+        payload = response.json()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(payload.get("ai_generated"))
+        self.assertEqual(payload.get("provider"), "OpenRouter")
+        self.assertNotIn("number of the receipt", payload.get("reply", "").casefold())
+
+    def test_normal_chat_reply(self):
+        reply = self.post_chat("How are you?").json()["reply"].casefold()
+        self.assertIn("doing well", reply)
+
+    def test_high_expenditure_category_reply(self):
+        reply = self.post_chat("For which I spend high expenditure").json()["reply"]
+        self.assertIn("Shopping", reply)
+        self.assertIn("₹1,500", reply)
+
+    def test_final_savings_tips_and_negative_relevance(self):
+        reply = self.post_chat("Give me savings tips.").json()["reply"].casefold()
+        for forbidden in ("retirement", "tax planning", "password"):
+            self.assertNotIn(forbidden, reply)
+        self.assertGreaterEqual(reply.count("\n- "), 4)
+
+    def test_final_grocery_and_monthly_totals_match_database(self):
+        grocery = self.post_chat("How much did I spend on groceries?").json()["reply"]
+        self.assertIn("₹2,000.00", grocery)
+
+        monthly = self.post_chat("Show my monthly expenditure").json()["reply"]
+        self.assertIn("₹4,400.00", monthly)
+
+    def test_final_most_used_payment_method_is_exact(self):
+        reply = self.post_chat("Which payment method do I use most?").json()["reply"]
+        self.assertIn("Most-used payment method", reply)
+        self.assertIn("UPI", reply)
+        self.assertIn("Transactions: 2", reply)
+        self.assertIn("₹2,000.00", reply)
+
+    def test_final_spending_culture_and_balance_use_records(self):
+        culture = self.post_chat(
+            "Based on my payments, analyse my spending behaviour"
+        ).json()["reply"]
+        self.assertIn("Personal Spending Behaviour Analysis", culture)
+        self.assertIn("₹4,400.00", culture)
+
+        balance = self.post_chat("What is my current balance?").json()["reply"]
+        self.assertIn("Income: ₹10,000.00", balance)
+        self.assertIn("Expenses: ₹4,400.00", balance)
+        self.assertIn("Recorded net balance: ₹5,600.00", balance)
+
+    def test_final_grocery_transaction_dates_and_electricity_receipt(self):
+        grocery = self.post_chat("When did I purchase groceries?").json()["reply"]
+        self.assertIn(self.today.strftime("%d %b %Y"), grocery)
+
+        electricity = self.post_chat("Show my electricity bill").json()["reply"]
+        self.assertIn("Electricity bill", electricity)

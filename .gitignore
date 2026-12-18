@@ -33,6 +33,7 @@ htmlcov/
 # Environment files
 .env
 .env.*
+!.env.example
 
 # Operating system files
 .DS_Store

@@ -1033,7 +1033,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (window.CashlyFormat) {
-        messages.querySelectorAll(".cashly-bubble").forEach(window.CashlyFormat.formatBubble);
+        messages.querySelectorAll(".assistant-row .cashly-bubble").forEach(window.CashlyFormat.formatBubble);
     }
 
     const coinField = messages.querySelector(".cashly-coin-field");

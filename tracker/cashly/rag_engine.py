@@ -282,12 +282,26 @@ def retrieve(
         query_embedding = embedder.encode([cleaned_query])
         embedding_type = "chromadb_local_dense"
 
-    n_results = min(max(1, top_k), total_docs)
-    results = collection.query(
-        query_embeddings=query_embedding,
-        n_results=n_results,
-        include=["documents", "metadatas", "distances"],
-    )
+    allowed_sources = kwargs.get("allowed_sources")
+    if allowed_sources:
+        allowed_sources = [str(source) for source in allowed_sources]
+        query_kwargs: dict[str, Any] = {
+            "query_embeddings": query_embedding,
+            "n_results": min(max(1, top_k * 3), total_docs),
+            "include": ["documents", "metadatas", "distances"],
+        }
+        try:
+            query_kwargs["where"] = {"source": {"$in": allowed_sources}}
+        except (TypeError, ValueError):
+            pass
+        results = collection.query(**query_kwargs)
+    else:
+        n_results = min(max(1, top_k), total_docs)
+        results = collection.query(
+            query_embeddings=query_embedding,
+            n_results=n_results,
+            include=["documents", "metadatas", "distances"],
+        )
 
     docs = (results.get("documents") or [[]])[0]
     metas = (results.get("metadatas") or [[]])[0]
@@ -296,13 +310,18 @@ def retrieve(
     matches: list[dict[str, Any]] = []
     for doc, meta, distance in zip(docs, metas, distances):
         similarity = max(0.0, 1.0 - float(distance))
+        source = (meta or {}).get("source", "unknown")
+        if allowed_sources and source not in allowed_sources:
+            continue
         if similarity >= min_similarity:
             matches.append({
-                "source": (meta or {}).get("source", "unknown"),
+                "source": source,
                 "title": (meta or {}).get("title", ""),
                 "text": doc,
                 "score": round(similarity, 4),
             })
+        if len(matches) >= max(1, top_k):
+            break
 
     sources = list(dict.fromkeys(match["source"] for match in matches))
     return {

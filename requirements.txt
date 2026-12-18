@@ -9,3 +9,5 @@ reportlab>=4,<6
 tensorflow>=2.16,<2.21
 psycopg[binary]>=3.2,<4
 pytesseract>=0.3.13,<1
+requests>=2.32,<3
+python-dotenv>=1.0,<2

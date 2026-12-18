@@ -31,7 +31,11 @@
         let list = null;
         let listType = "";
 
-        text.split(/\r?\n/).forEach(rawLine => {
+        const sourceLines = text.includes("\n")
+            ? text.split(/\r?\n/)
+            : text.split(/(?<=[.!?])\s+(?=[A-Z₹])/);
+
+        sourceLines.forEach(rawLine => {
             const line = rawLine.trim();
             if (!line) {
                 list = null;
@@ -61,9 +65,28 @@
 
             list = null;
             listType = "";
+            const keyValue = line.match(/^([^:]{1,45}):\s*(.+)$/);
+            if (keyValue) {
+                const row = document.createElement("div");
+                row.className = "cashly-response-row";
+                const label = document.createElement("span");
+                label.className = "cashly-response-label";
+                const value = document.createElement("span");
+                value.className = "cashly-response-value";
+                appendInlineText(label, keyValue[1].trim());
+                appendInlineText(value, keyValue[2].trim());
+                row.appendChild(label);
+                row.appendChild(value);
+                fragment.appendChild(row);
+                return;
+            }
+
             const block = document.createElement(
-                heading || emphasizedHeading ? "h3" : "p"
+                heading || emphasizedHeading ? "h3" : "div"
             );
+            if (!heading && !emphasizedHeading) {
+                block.className = "cashly-response-line";
+            }
             appendInlineText(
                 block,
                 heading ? heading[1] : emphasizedHeading ? emphasizedHeading[1] : line

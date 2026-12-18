@@ -14,21 +14,31 @@ import os
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv(
-    "DJANGO_SECRET_KEY",
-    "django-insecure-*6)n3&y1-d=w@dxwjxl)j8ya&9%qz)b=%-6z#-(wnq48#hc04d",
-)
-
-# SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DJANGO_DEBUG", "true").casefold() == "true"
+_development_secret_key = (
+    "django-insecure-*6)n3&y1-d=w@dxwjxl)j8ya&9%qz)b=%-6z#-(wnq48#hc04d"
+)
+_configured_secret_key = os.getenv("DJANGO_SECRET_KEY", "").strip()
+if _configured_secret_key:
+    SECRET_KEY = _configured_secret_key
+elif DEBUG:
+    SECRET_KEY = _development_secret_key
+else:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY must be set when DJANGO_DEBUG=false."
+    )
 
 ALLOWED_HOSTS = [
     host.strip()
@@ -176,3 +186,20 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+
+# OpenRouter / Cashly AI configuration
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_MODEL = os.getenv(
+    "OPENROUTER_MODEL",
+    "openai/gpt-4o-mini",
+).strip()
+OPENROUTER_API_URL = os.getenv(
+    "OPENROUTER_API_URL",
+    "https://openrouter.ai/api/v1/chat/completions",
+).strip() or "https://openrouter.ai/api/v1/chat/completions"
+try:
+    OPENROUTER_TIMEOUT = float(os.getenv("OPENROUTER_TIMEOUT", "30"))
+except (TypeError, ValueError):
+    OPENROUTER_TIMEOUT = 30.0
+OPENROUTER_APP_URL = os.getenv("OPENROUTER_APP_URL", "").strip()
+OPENROUTER_APP_NAME = os.getenv("OPENROUTER_APP_NAME", "BudgetBee Cashly").strip()

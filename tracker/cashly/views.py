@@ -391,6 +391,19 @@ def cashly_api(request):
             status=500,
         )
 
+    if result.get("error") and result.get("ai_generated") is False:
+        error = str(result.get("error", "OpenRouter request failed."))
+        status = 503 if "not configured" in error.casefold() else 502
+        return JsonResponse(
+            {
+                "error": error,
+                "reply": str(result.get("reply", "")),
+                "provider": "OpenRouter",
+                "ai_generated": False,
+            },
+            status=status,
+        )
+
     if "pending" in result:
         pending = result.pop("pending")
         if pending is None:

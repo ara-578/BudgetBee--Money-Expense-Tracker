@@ -40,11 +40,26 @@ else:
         "DJANGO_SECRET_KEY must be set when DJANGO_DEBUG=false."
     )
 
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost,[::1]").split(",")
-    if host.strip()
+_required_allowed_hosts = [
+    "127.0.0.1",
+    "localhost",
+    "[::1]",
+    "budgetbee-money-expense-tracker-1.onrender.com",
 ]
+_configured_allowed_hosts = os.getenv("DJANGO_ALLOWED_HOSTS", "")
+_default_allowed_hosts = _required_allowed_hosts + ([".onrender.com"] if not DEBUG else [])
+ALLOWED_HOSTS = list(dict.fromkeys(
+    [
+        host.strip()
+        for host in (
+            _configured_allowed_hosts.split(",")
+            if _configured_allowed_hosts.strip()
+            else _default_allowed_hosts
+        )
+        if host.strip()
+    ]
+    + _required_allowed_hosts
+))
 
 
 # Application definition

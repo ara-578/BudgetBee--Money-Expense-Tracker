@@ -12,7 +12,6 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 import os
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -26,7 +25,12 @@ load_dotenv(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-DEBUG = os.getenv("DJANGO_DEBUG", "true").casefold() == "true"
+_debug_setting = os.getenv("DJANGO_DEBUG")
+if _debug_setting is None:
+    # Render sets RENDER=true. Local development remains convenient by default.
+    DEBUG = not os.getenv("RENDER")
+else:
+    DEBUG = _debug_setting.casefold() == "true"
 _development_secret_key = (
     "django-insecure-*6)n3&y1-d=w@dxwjxl)j8ya&9%qz)b=%-6z#-(wnq48#hc04d"
 )
@@ -108,35 +112,17 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
-DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
-if DATABASE_URL:
-    parsed = urlparse(DATABASE_URL)
-    if parsed.scheme == "postgres":
-        DATABASES = {
-            "default": {
-                "ENGINE": "django.db.backends.postgresql",
-                "NAME": parsed.path.lstrip("/"),
-                "USER": parsed.username or "",
-                "PASSWORD": parsed.password or "",
-                "HOST": parsed.hostname or "",
-                "PORT": parsed.port or "",
-                "OPTIONS": {
-                    "sslmode": parse_qs(parsed.query).get("sslmode", ["prefer"])[0],
-                },
-            }
-        }
-    else:
-        raise ValueError("DATABASE_URL must use the postgres scheme.")
-else:
-    DATABASES = {
-        'default': {
-            'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
-        }
+# Database: SQLite is used in development and production.
+SQLITE_PATH = Path(
+    os.getenv("SQLITE_PATH") or str(BASE_DIR / "db.sqlite3")
+).expanduser()
+SQLITE_PATH.parent.mkdir(parents=True, exist_ok=True)
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.sqlite3",
+        "NAME": SQLITE_PATH,
     }
+}
 
 
 # Password validation
@@ -191,7 +177,15 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MEDIA_URL = '/media/'
-MEDIA_ROOT = BASE_DIR / 'media'
+MEDIA_ROOT = Path(
+    os.getenv("MEDIA_ROOT") or str(BASE_DIR / "media")
+).expanduser()
+MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
+CHROMA_PATH = Path(
+    os.getenv("CHROMA_PATH")
+    or str(BASE_DIR / "chroma_db" / "chroma_store")
+).expanduser()
+CHROMA_PATH.mkdir(parents=True, exist_ok=True)
 
 LOGIN_URL = '/accounts/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
@@ -200,20 +194,56 @@ LOGOUT_REDIRECT_URL = '/'
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
-SESSION_COOKIE_SECURE = os.getenv("DJANGO_SECURE_COOKIES", "false").casefold() == "true"
+_secure_cookies_setting = os.getenv("DJANGO_SECURE_COOKIES")
+SESSION_COOKIE_SECURE = (
+    (not DEBUG)
+    if _secure_cookies_setting is None
+    else _secure_cookies_setting.casefold() == "true"
+)
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
-SECURE_SSL_REDIRECT = os.getenv("DJANGO_SSL_REDIRECT", "false").casefold() == "true"
+_ssl_redirect_setting = os.getenv("DJANGO_SSL_REDIRECT")
+SECURE_SSL_REDIRECT = (
+    (not DEBUG)
+    if _ssl_redirect_setting is None
+    else _ssl_redirect_setting.casefold() == "true"
+)
 SECURE_HSTS_SECONDS = int(os.getenv("DJANGO_HSTS_SECONDS", "0"))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = SECURE_HSTS_SECONDS > 0
 SECURE_HSTS_PRELOAD = SECURE_HSTS_SECONDS > 0
+_default_csrf_origins = (
+    "https://budgetbee-money-expense-tracker-1.onrender.com,https://*.onrender.com"
+)
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
-    for origin in os.getenv("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
+    for origin in os.getenv(
+        "DJANGO_CSRF_TRUSTED_ORIGINS",
+        _default_csrf_origins,
+    ).split(",")
     if origin.strip()
 ]
 
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {"format": "[%(asctime)s] %(levelname)s %(name)s %(message)s"},
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+    },
+    "root": {"handlers": ["console"], "level": os.getenv("DJANGO_LOG_LEVEL", "INFO").upper()},
+}
+
 # OpenRouter / Cashly AI configuration
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "").strip()
+OPENROUTER_API_KEY = (
+    os.getenv("OPENROUTER_API_KEY")
+    or os.getenv("OPENROUTERAPIKEY")
+    or ""
+).strip()
 OPENROUTER_MODEL = os.getenv(
     "OPENROUTER_MODEL",
     "openai/gpt-4o-mini",

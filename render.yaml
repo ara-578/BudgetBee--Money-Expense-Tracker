@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: starter
     buildCommand: "bash build.sh"
-    startCommand: "gunicorn config.wsgi:application"
+    startCommand: "bash render_start.sh"
     healthCheckPath: /
     envVars:
       - key: DJANGO_DEBUG

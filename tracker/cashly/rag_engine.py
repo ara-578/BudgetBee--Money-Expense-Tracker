@@ -22,7 +22,10 @@ from sklearn.preprocessing import normalize
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 KNOWLEDGE_DIR = BASE_DIR / "knowledge_base"
-CHROMA_DIR = BASE_DIR / "chroma_db" / "chroma_store"
+CHROMA_DIR = Path(
+    os.getenv("CHROMA_PATH")
+    or str(BASE_DIR / "chroma_db" / "chroma_store")
+).expanduser()
 LEGACY_INDEX_PATH = BASE_DIR / "chroma_db" / "cashly_tfidf_index.joblib"
 LOCAL_ST_MODEL_DIR = BASE_DIR / "local_models" / "all-MiniLM-L6-v2"
 COLLECTION_NAME = "cashly_finance_knowledge"
